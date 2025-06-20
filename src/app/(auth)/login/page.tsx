@@ -10,7 +10,7 @@ import { IconButton } from "@mui/material";
 import { EyeClosed, EyeIcon } from "lucide-react";
 import { AppButton, AppInput } from "@/components";
 import { toast } from "sonner";
-import { createClient } from "@/lib/supabase/client";
+// import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/context";
 
 interface ILoginReq {
