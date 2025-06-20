@@ -11,6 +11,7 @@ import { EyeClosed, EyeIcon } from "lucide-react";
 import { AppButton, AppInput } from "@/components";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
+import { useAuth } from "@/context";
 
 interface ILoginReq {
   email: string;
@@ -24,7 +25,8 @@ const validationSchema = Yup.object({
 
 const LoginPage = () => {
   const router = useRouter();
-  const supabase = createClient();
+  // const supabase = createClient();
+  const { login } = useAuth();
 
   const [showPassword, setShowPassword] = React.useState<boolean>(false);
   const [isLoading, setIsLoading] = React.useState<boolean>(false);
@@ -45,18 +47,10 @@ const LoginPage = () => {
     setIsLoading(true);
 
     try {
-      const { error } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      });
+      await login(email, password);
 
-      if (error) {
-        toast.error(error.message ?? "Failed to login. Please try again.");
-        return;
-      }
-
-      toast.success("Login successful. Welcome back!");
       router.push("/");
+      toast.success("Login successful. Welcome back!");
     } catch (err) {
       toast.error("An unexpected error occurred. Please try again.");
       console.error(err);
