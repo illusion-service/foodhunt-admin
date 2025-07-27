@@ -34,7 +34,7 @@ export const Sidebar = () => {
       href: "/applications",
     },
     {
-      name: "Payputs",
+      name: "Payouts",
       icon: CircleDollarSign,
       href: "/payouts",
     },
