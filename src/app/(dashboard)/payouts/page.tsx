@@ -1,13 +1,15 @@
 "use client";
 
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
 import { BadgeCheck, Banknote, CalendarPlus, Eye, Store, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { createClient } from '@/lib/supabase/client';
 import {
-    Alert, Badge, Box, Button, Card, CardContent, Chip, CircularProgress, Dialog, DialogActions,
+    Alert, Badge, Button, Card, CardContent, Chip, CircularProgress, Dialog, DialogActions,
     DialogContent, DialogTitle, IconButton, Paper, Snackbar, Table, TableBody, TableCell,
-    TableContainer, TableHead, TableRow, TextField, Tooltip, Typography
+    TableContainer, TableHead, TableRow, TextField, Tooltip
 } from '@mui/material';
 
 // import { createClientComponentClient } from '@supabase/auth-helpers-nextjs';
