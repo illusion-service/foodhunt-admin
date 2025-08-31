@@ -66,7 +66,7 @@ export async function POST(request: Request) {
       to: [application.email],
       subject: "🎉 Your Store Application Has Been Approved!",
       html: `
-        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+        <div style="font-family: Verdana, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
           <div style="text-align: center; margin-bottom: 30px;">
             <h1 style="color: #FF7916; margin: 0;">Congratulations, ${
               application.full_name || "Store Owner"
