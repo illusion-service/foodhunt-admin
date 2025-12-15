@@ -3,24 +3,6 @@ import { v4 as uuidv4 } from 'uuid';
 
 import { createClient } from '@/lib/supabase/server';
 
-// create table public.store_applications (
-//   id uuid not null default extensions.uuid_generate_v4 (),
-//   created_at timestamp with time zone null default now(),
-//   full_name text not null,
-//   business_name text not null,
-//   email text not null,
-//   phone_number text not null,
-//   is_registered boolean not null,
-//   business_address text not null,
-//   cuisine_type text not null,
-//   store_description text not null,
-//   status public.store_applications_tyoe not null default 'pending'::store_applications_tyoe,
-//   signup_code text null,
-//   constraint store_applications_pkey primary key (id),
-//   constraint store_applications_business_name_key unique (business_name),
-//   constraint store_applications_email_key unique (email)
-// ) TABLESPACE pg_default;
-
 const resend = new Resend(process.env.RESEND_API_KEY);
 
 export async function POST(request: Request) {
