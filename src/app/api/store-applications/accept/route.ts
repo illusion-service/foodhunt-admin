@@ -111,7 +111,7 @@ export async function POST(request: Request) {
         4. Configure your payment and delivery settings
         5. Start accepting orders!
 
-        Complete your store setup: https://foodhunt.cc/merchant/create-account?code=${signup_code}
+        Complete your store setup: https://foodhunt.cc/store/create-account?code=${signup_code}
 
         Need help? Contact our support team at support@foodhunt.cc
       `,
