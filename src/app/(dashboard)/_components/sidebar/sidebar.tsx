@@ -1,13 +1,19 @@
 "use client";
 
 import {
-    ChefHatIcon, CircleDollarSign, ClipboardListIcon, HomeIcon, PackageIcon, SettingsIcon
-} from 'lucide-react';
-import Image from 'next/image';
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+  Bell,
+  ChefHatIcon,
+  CircleDollarSign,
+  ClipboardListIcon,
+  HomeIcon,
+  PackageIcon,
+  SettingsIcon,
+} from "lucide-react";
+import Image from "next/image";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 
-import logo from '@/assets/images/logo.png';
+import logo from "@/assets/images/logo.png";
 
 export const Sidebar = () => {
   const pathname = usePathname();
@@ -27,6 +33,11 @@ export const Sidebar = () => {
       name: "Users",
       icon: ChefHatIcon,
       href: "/users",
+    },
+    {
+      name: "Notifications",
+      icon: Bell,
+      href: "/notifications",
     },
     {
       name: "Applications",
