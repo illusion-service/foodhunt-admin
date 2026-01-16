@@ -1,27 +1,43 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo, useCallback } from "react";
 import {
   Table,
+  TableHeader,
+  TableColumn,
   TableBody,
-  TableCell,
-  TableHead,
   TableRow,
+  TableCell,
+  Pagination,
   Button,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  Typography,
-  Card,
-  CardContent,
   Chip,
-  TablePagination,
-} from "@mui/material";
+  Spinner,
+  Modal,
+  ModalContent,
+  ModalHeader,
+  ModalBody,
+  ModalFooter,
+  Input,
+  Dropdown,
+  DropdownTrigger,
+  DropdownMenu,
+  DropdownItem,
+  Skeleton,
+  ChipProps,
+} from "@heroui/react";
+import {
+  FileText,
+  CheckCircle2,
+  XCircle,
+  Clock,
+  Copy,
+  MoreVertical,
+  Search,
+  Filter as FilterIcon,
+  Mail,
+  Phone,
+} from "lucide-react";
 import { toast } from "sonner";
-// import { v4 as uuidv4 } from "uuid";
-import { Copy, Loader2 } from "lucide-react";
-import { AppButton } from "@/components";
 
 interface IApplication {
   id: string;
@@ -33,26 +49,25 @@ interface IApplication {
   signup_code?: string;
 }
 
-interface IConfirmActionProps {
-  id: string;
-  action: "accept" | "reject";
-}
+const STATUS_COLOR_MAP: Record<string, ChipProps["color"]> = {
+  pending: "warning",
+  accepted: "success",
+  rejected: "danger",
+};
 
 export default function StoreApplicationsPage() {
   const [applications, setApplications] = useState<IApplication[]>([]);
-  const [filter, setFilter] = useState("all");
   const [loading, setLoading] = useState(false);
-  const [confirmDialog, setConfirmDialog] =
-    useState<IConfirmActionProps | null>(null);
-
-  const [page, setPage] = useState(0);
+  const [page, setPage] = useState(1);
   const [rowsPerPage, setRowsPerPage] = useState(10);
-
-  const handleChangePage = (_: unknown, newPage: number) => setPage(newPage);
-  const handleChangeRowsPerPage = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setRowsPerPage(parseInt(e.target.value, 10));
-    setPage(0);
-  };
+  const [filter, setFilter] = useState<
+    "all" | "pending" | "accepted" | "rejected"
+  >("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [confirmDialog, setConfirmDialog] = useState<{
+    application: IApplication;
+    action: "accept" | "reject";
+  } | null>(null);
 
   const fetchApplications = async () => {
     setLoading(true);
@@ -91,172 +106,390 @@ export default function StoreApplicationsPage() {
     fetchApplications();
   }, []);
 
-  const filteredApps = applications.filter((app) =>
-    filter === "all" ? true : app.status === filter
-  );
+  const filteredApps = useMemo(() => {
+    return applications.filter((app) => {
+      const matchesStatus = filter === "all" || app.status === filter;
+      const matchesSearch =
+        !searchQuery ||
+        app.full_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        app.business_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        app.email.toLowerCase().includes(searchQuery.toLowerCase());
+      return matchesStatus && matchesSearch;
+    });
+  }, [applications, filter, searchQuery]);
 
-  const paginatedApps = filteredApps.slice(
-    page * rowsPerPage,
-    page * rowsPerPage + rowsPerPage
-  );
+  const pages = Math.ceil(filteredApps.length / rowsPerPage);
+  const paginatedApps = useMemo(() => {
+    const start = (page - 1) * rowsPerPage;
+    return filteredApps.slice(start, start + rowsPerPage);
+  }, [filteredApps, page, rowsPerPage]);
+
+  // Stats
+  const stats = useMemo(() => {
+    return {
+      total: applications.length,
+      pending: applications.filter((a) => a.status === "pending").length,
+      accepted: applications.filter((a) => a.status === "accepted").length,
+      rejected: applications.filter((a) => a.status === "rejected").length,
+    };
+  }, [applications]);
+
+  const renderCell = useCallback((app: IApplication, columnKey: React.Key) => {
+    switch (columnKey) {
+      case "applicant":
+        return (
+          <div className="flex flex-col">
+            <p className="font-medium">{app.full_name}</p>
+            <div className="flex items-center gap-1 text-xs text-subtitle-text mt-1">
+              <Mail size={12} />
+              <span>{app.email}</span>
+            </div>
+          </div>
+        );
+      case "business":
+        return (
+          <div className="flex flex-col">
+            <p className="font-medium">{app.business_name}</p>
+            <div className="flex items-center gap-1 text-xs text-subtitle-text mt-1">
+              <Phone size={12} />
+              <span>{app.phone_number}</span>
+            </div>
+          </div>
+        );
+      case "status":
+        return (
+          <Chip
+            color={STATUS_COLOR_MAP[app.status]}
+            size="sm"
+            variant="flat"
+            startContent={
+              app.status === "pending" ? (
+                <Clock size={14} />
+              ) : app.status === "accepted" ? (
+                <CheckCircle2 size={14} />
+              ) : (
+                <XCircle size={14} />
+              )
+            }
+            className="capitalize">
+            {app.status}
+          </Chip>
+        );
+      case "signup_code":
+        return app.signup_code ? (
+          <div className="flex items-center gap-2">
+            <code className="text-sm font-mono bg-gray-bg px-2 py-1 rounded">
+              {app.signup_code}
+            </code>
+            <Button
+              isIconOnly
+              size="sm"
+              variant="light"
+              onPress={() => {
+                navigator.clipboard.writeText(app.signup_code!);
+                toast.success("Code copied!");
+              }}>
+              <Copy size={16} />
+            </Button>
+          </div>
+        ) : (
+          <span className="text-subtitle-text">-</span>
+        );
+      case "actions":
+        return (
+          <div className="relative flex justify-end items-center gap-2">
+            {app.status === "pending" ? (
+              <Dropdown>
+                <DropdownTrigger>
+                  <Button isIconOnly size="sm" variant="light">
+                    <MoreVertical size={18} />
+                  </Button>
+                </DropdownTrigger>
+                <DropdownMenu aria-label="Application actions">
+                  <DropdownItem
+                    key="accept"
+                    startContent={<CheckCircle2 size={16} />}
+                    color="success"
+                    onPress={() =>
+                      setConfirmDialog({ application: app, action: "accept" })
+                    }>
+                    Accept Application
+                  </DropdownItem>
+                  <DropdownItem
+                    key="reject"
+                    startContent={<XCircle size={16} />}
+                    color="danger"
+                    className="text-danger"
+                    onPress={() =>
+                      setConfirmDialog({ application: app, action: "reject" })
+                    }>
+                    Reject Application
+                  </DropdownItem>
+                </DropdownMenu>
+              </Dropdown>
+            ) : (
+              <span className="text-xs text-subtitle-text">No actions</span>
+            )}
+          </div>
+        );
+      default:
+        return null;
+    }
+  }, []);
+
+  const topContent = useMemo(() => {
+    return (
+      <div className="flex flex-col gap-4">
+        <div className="flex justify-between gap-3 items-end">
+          <Input
+            isClearable
+            className="w-full sm:max-w-[44%]"
+            placeholder="Search by name, business, or email..."
+            startContent={<Search size={18} />}
+            value={searchQuery}
+            onClear={() => setSearchQuery("")}
+            onValueChange={setSearchQuery}
+          />
+          <Dropdown>
+            <DropdownTrigger>
+              <Button
+                variant="flat"
+                startContent={<FilterIcon size={18} />}
+                className="bg-gray-bg">
+                Filter: {filter === "all" ? "All" : filter}
+              </Button>
+            </DropdownTrigger>
+            <DropdownMenu
+              disallowEmptySelection
+              aria-label="Filter options"
+              selectedKeys={[filter]}
+              selectionMode="single"
+              onSelectionChange={(keys) => {
+                const selected = Array.from(keys)[0] as typeof filter;
+                setFilter(selected);
+                setPage(1);
+              }}>
+              <DropdownItem key="all">All Applications</DropdownItem>
+              <DropdownItem key="pending">Pending</DropdownItem>
+              <DropdownItem key="accepted">Accepted</DropdownItem>
+              <DropdownItem key="rejected">Rejected</DropdownItem>
+            </DropdownMenu>
+          </Dropdown>
+        </div>
+        <div className="flex justify-between items-center">
+          <span className="text-subtitle-text text-sm">
+            Total {filteredApps.length} applications
+          </span>
+          <label className="flex items-center text-subtitle-text text-sm">
+            Rows per page:
+            <select
+              className="bg-transparent outline-none text-subtitle-text text-sm ml-2"
+              onChange={(e) => {
+                setRowsPerPage(Number(e.target.value));
+                setPage(1);
+              }}>
+              <option value="5">5</option>
+              <option value="10">10</option>
+              <option value="25">25</option>
+            </select>
+          </label>
+        </div>
+      </div>
+    );
+  }, [searchQuery, filter, filteredApps.length]);
+
+  const bottomContent = useMemo(() => {
+    return (
+      <div className="py-2 px-2 flex justify-between items-center">
+        <span className="w-[30%] text-sm text-subtitle-text">
+          {paginatedApps.length > 0
+            ? `${(page - 1) * rowsPerPage + 1}-${Math.min(
+                page * rowsPerPage,
+                filteredApps.length
+              )} of ${filteredApps.length}`
+            : "No applications"}
+        </span>
+        <Pagination
+          isCompact
+          showControls
+          showShadow
+          color="primary"
+          page={page}
+          total={pages || 1}
+          onChange={setPage}
+        />
+        <div className="hidden sm:flex w-[30%] justify-end gap-2" />
+      </div>
+    );
+  }, [page, pages, paginatedApps.length, rowsPerPage, filteredApps.length]);
 
   return (
-    <div className="p-4 space-y-6">
-      <h2 className="font-bold text-[24px] md:text-[36px]">
-        Store Applications
-      </h2>
-
-      <div className="flex gap-4 flex-wrap">
-        {[
-          { label: "All", key: "all" },
-          { label: "Accepted", key: "accepted" },
-          { label: "Pending", key: "pending" },
-          { label: "Rejected", key: "rejected" },
-        ].map((stat) => (
-          <Button
-            key={stat.key}
-            variant={filter === stat.key ? "contained" : "outlined"}
-            onClick={() => setFilter(stat.key)}
-            className="!font-semibold !normal-case !shadow-none !rounded-[8px]">
-            {stat.label}
-          </Button>
-        ))}
+    <div className="min-h-screen space-y-6">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold text-body-text flex items-center gap-3">
+            <div className="bg-gradient-to-br from-teal-500 to-teal-600 p-3 rounded-2xl shadow-lg">
+              <FileText className="text-white" size={28} />
+            </div>
+            Store Applications
+          </h1>
+          <p className="text-subtitle-text mt-2">
+            Review and manage restaurant applications
+          </p>
+        </div>
       </div>
 
-      <Card className="overflow-auto !shadow-none !rounded-[12px]">
-        <CardContent>
-          {loading ? (
-            <div className="flex justify-center p-6">
-              <Loader2 className="animate-spin" />
-            </div>
-          ) : (
-            <>
-              <Table>
-                <TableHead>
-                  <TableRow>
-                    <TableCell>Name</TableCell>
-                    <TableCell>Business</TableCell>
-                    <TableCell>Email</TableCell>
-                    <TableCell>Phone</TableCell>
-                    <TableCell>Status</TableCell>
-                    <TableCell>Signup Code</TableCell>
-                    <TableCell>Actions</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {paginatedApps.map((app: IApplication) => (
-                    <TableRow key={app.id}>
-                      <TableCell>{app.full_name}</TableCell>
-                      <TableCell>{app.business_name}</TableCell>
-                      <TableCell>{app.email}</TableCell>
-                      <TableCell>{app.phone_number}</TableCell>
-                      <TableCell>
-                        <Chip
-                          label={app.status}
-                          className={`${
-                            app.status === "pending"
-                              ? "!bg-blue-100 !text-blue-600"
-                              : app.status === "accepted"
-                              ? "!bg-green-100 !text-green-600"
-                              : "!bg-red-100 !text-red-600"
-                          } !rounded-[8px] !text-xs !capitalize`}
-                        />
-                      </TableCell>
-                      <TableCell>
-                        {app.signup_code ? (
-                          <div className="flex items-center gap-2">
-                            <span className="text-sm font-bricolage font-bold">
-                              {app.signup_code}
-                            </span>
-                            <Button
-                              size="small"
-                              onClick={() => {
-                                navigator.clipboard.writeText(app.signup_code!);
-                                toast.success("Copied");
-                              }}
-                              className="!min-w-0 !p-1 !text-xs !rounded-md !text-gray-600">
-                              <Copy className="w-5 h-5 text-secondary" />
-                            </Button>
-                          </div>
-                        ) : (
-                          "-"
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex gap-2">
-                          {app.status === "pending" && (
-                            <>
-                              <Button
-                                className="!text-green-600 !rounded-[8px] !normal-case"
-                                onClick={() =>
-                                  setConfirmDialog({
-                                    id: app.id,
-                                    action: "accept",
-                                  })
-                                }>
-                                Accept
-                              </Button>
-                              <Button
-                                className="!text-red-600 !rounded-[8px] !normal-case"
-                                onClick={() =>
-                                  setConfirmDialog({
-                                    id: app.id,
-                                    action: "reject",
-                                  })
-                                }>
-                                Reject
-                              </Button>
-                            </>
-                          )}
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-              <TablePagination
-                rowsPerPageOptions={[5, 10, 25]}
-                component="div"
-                count={filteredApps.length}
-                rowsPerPage={rowsPerPage}
-                page={page}
-                onPageChange={handleChangePage}
-                onRowsPerPageChange={handleChangeRowsPerPage}
-              />
-            </>
-          )}
-        </CardContent>
-      </Card>
+      {/* Stats Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatsCard
+          title="Total"
+          value={stats.total}
+          icon={FileText}
+          color="bg-gradient-to-br from-blue-500 to-blue-600"
+          loading={loading}
+        />
+        <StatsCard
+          title="Pending"
+          value={stats.pending}
+          icon={Clock}
+          color="bg-gradient-to-br from-yellow-500 to-yellow-600"
+          loading={loading}
+        />
+        <StatsCard
+          title="Accepted"
+          value={stats.accepted}
+          icon={CheckCircle2}
+          color="bg-gradient-to-br from-green-500 to-green-600"
+          loading={loading}
+        />
+        <StatsCard
+          title="Rejected"
+          value={stats.rejected}
+          icon={XCircle}
+          color="bg-gradient-to-br from-red-500 to-red-600"
+          loading={loading}
+        />
+      </div>
 
-      {/* Confirmation Dialog */}
-      <Dialog open={!!confirmDialog} onClose={() => setConfirmDialog(null)}>
-        <DialogTitle>Confirm Action</DialogTitle>
-        <DialogContent>
-          <Typography>
-            Are you sure you want to {confirmDialog?.action} this application?
-          </Typography>
-        </DialogContent>
-        <DialogActions>
-          <Button
-            className="!normal-case !text-base !text-gray-600"
-            onClick={() => setConfirmDialog(null)}>
-            Cancel
-          </Button>
-          <AppButton
-            extraClass={`${
-              confirmDialog?.action === "accept"
-                ? "!bg-green-600 text-white"
-                : "!bg-red-600 text-white"
-            } !border-transparent`}
-            click={() => {
-              if (confirmDialog) {
-                handleAction(confirmDialog.id, confirmDialog.action);
-              }
-            }}>
-            Confirm
-          </AppButton>
-        </DialogActions>
-      </Dialog>
+      {/* Table */}
+      <div className="p-5 bg-white rounded-2xl shadow-sm border border-gray-border">
+        <Table
+          aria-label="Applications table with pagination"
+          isHeaderSticky
+          bottomContent={bottomContent}
+          bottomContentPlacement="outside"
+          topContent={topContent}
+          topContentPlacement="outside"
+          classNames={{
+            wrapper: "min-h-[400px]",
+          }}>
+          <TableHeader>
+            <TableColumn key="applicant">APPLICANT</TableColumn>
+            <TableColumn key="business">BUSINESS</TableColumn>
+            <TableColumn key="status">STATUS</TableColumn>
+            <TableColumn key="signup_code">SIGNUP CODE</TableColumn>
+            <TableColumn key="actions">ACTIONS</TableColumn>
+          </TableHeader>
+          <TableBody
+            items={paginatedApps}
+            isLoading={loading}
+            loadingContent={<Spinner label="Loading applications..." />}
+            emptyContent={<EmptyState />}>
+            {(item) => (
+              <TableRow key={item.id}>
+                {(columnKey) => (
+                  <TableCell>{renderCell(item, columnKey)}</TableCell>
+                )}
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </div>
+
+      {/* Confirmation Modal */}
+      {confirmDialog && (
+        <Modal isOpen={!!confirmDialog} onClose={() => setConfirmDialog(null)}>
+          <ModalContent>
+            <ModalHeader>
+              Confirm {confirmDialog.action === "accept" ? "Accept" : "Reject"}{" "}
+              Application
+            </ModalHeader>
+            <ModalBody>
+              <p className="text-subtitle-text">
+                Are you sure you want to {confirmDialog.action} the application
+                from <strong>{confirmDialog.application.full_name}</strong> for{" "}
+                <strong>{confirmDialog.application.business_name}</strong>?
+              </p>
+            </ModalBody>
+            <ModalFooter>
+              <Button variant="light" onPress={() => setConfirmDialog(null)}>
+                Cancel
+              </Button>
+              <Button
+                color={confirmDialog.action === "accept" ? "success" : "danger"}
+                onPress={() =>
+                  handleAction(
+                    confirmDialog.application.id,
+                    confirmDialog.action
+                  )
+                }>
+                Confirm{" "}
+                {confirmDialog.action === "accept" ? "Accept" : "Reject"}
+              </Button>
+            </ModalFooter>
+          </ModalContent>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+interface StatsCardProps {
+  title: string;
+  value: number;
+  icon: React.ElementType;
+  color: string;
+  loading: boolean;
+}
+
+function StatsCard({
+  title,
+  value,
+  icon: Icon,
+  color,
+  loading,
+}: StatsCardProps) {
+  return (
+    <div className="bg-white rounded-2xl shadow-sm border border-gray-border p-5 hover:shadow-md transition-all duration-300 group">
+      <div className="flex items-start justify-between mb-3">
+        <div
+          className={`${color} p-3 rounded-xl shadow-lg group-hover:scale-110 transition-transform duration-300`}>
+          <Icon className="text-white" size={24} />
+        </div>
+      </div>
+      <div>
+        <p className="text-subtitle-text text-sm font-medium mb-1">{title}</p>
+        {loading ? (
+          <Skeleton className="h-8 w-16 rounded-lg" />
+        ) : (
+          <p className="text-3xl font-bold text-body-text">{value}</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function EmptyState() {
+  return (
+    <div className="flex flex-col items-center justify-center py-12">
+      <FileText className="text-gray-400 mb-4" size={64} />
+      <h3 className="text-xl font-semibold text-body-text mb-2">
+        No applications found
+      </h3>
+      <p className="text-subtitle-text text-sm">
+        Try adjusting your search or filter criteria
+      </p>
     </div>
   );
 }

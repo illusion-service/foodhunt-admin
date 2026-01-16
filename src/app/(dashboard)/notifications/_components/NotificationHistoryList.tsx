@@ -12,6 +12,7 @@ import {
   Globe,
   Package,
 } from "lucide-react";
+import { Pagination } from "@heroui/react";
 import { NotificationHistory, NotificationStatus } from "@/types";
 import { toast } from "sonner";
 
@@ -105,16 +106,16 @@ export function NotificationHistoryList({
     );
   };
 
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString);
-    return date.toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-      hour: "numeric",
-      minute: "2-digit",
-    });
-  };
+  // const formatDate = (dateString: string) => {
+  //   const date = new Date(dateString);
+  //   return date.toLocaleDateString("en-US", {
+  //     month: "short",
+  //     day: "numeric",
+  //     year: "numeric",
+  //     hour: "numeric",
+  //     minute: "2-digit",
+  //   });
+  // };
 
   return (
     <div className="space-y-6">
@@ -172,7 +173,7 @@ export function NotificationHistoryList({
           </p>
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {notifications.map((notification) => {
             const successRate =
               notification.sent_count + notification.failed_count > 0
@@ -184,68 +185,79 @@ export function NotificationHistoryList({
             return (
               <div
                 key={notification.id}
-                className="bg-white border border-gray-border rounded-xl p-5 hover:shadow-md transition-all duration-300 group">
-                <div className="flex items-start justify-between mb-3">
-                  <div className="flex-1">
-                    <h3 className="text-lg font-semibold text-label-text mb-1 group-hover:text-primary transition-colors">
+                className="bg-white border border-gray-border rounded-[10px] p-4 hover:shadow-md transition-all duration-300 group flex flex-col">
+                <div className="flex items-start justify-between mb-2">
+                  <div className="flex-1 min-w-0">
+                    <h3 className="text-base font-semibold text-label-text mb-1 group-hover:text-primary transition-colors truncate">
                       {notification.title}
                     </h3>
-                    <p className="text-sm text-subtitle-text line-clamp-2">
+                    <p className="text-xs text-subtitle-text line-clamp-2">
                       {notification.body}
                     </p>
                   </div>
-                  {getStatusBadge(notification.status)}
+                  <div className="ml-2 flex-shrink-0">
+                    {getStatusBadge(notification.status)}
+                  </div>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-4">
+                <div className="grid grid-cols-2 gap-2 mb-3 flex-1">
                   {/* Target Type */}
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1">
                     {notification.target_type === "ALL" ? (
-                      <Globe className="text-primary" size={18} />
+                      <Globe className="text-primary flex-shrink-0" size={14} />
                     ) : (
-                      <UsersIcon className="text-primary" size={18} />
+                      <UsersIcon
+                        className="text-primary flex-shrink-0"
+                        size={14}
+                      />
                     )}
-                    <div>
+                    <div className="min-w-0">
                       <p className="text-xs text-subtitle-text">Target</p>
-                      <p className="text-sm font-semibold text-label-text">
+                      <p className="text-xs font-semibold text-label-text truncate">
                         {notification.target_type === "ALL"
-                          ? "All Users"
-                          : `${notification.target_user_count} Users`}
+                          ? "All"
+                          : `${notification.target_user_count}`}
                       </p>
                     </div>
                   </div>
 
                   {/* Sent Count */}
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="text-green-600" size={18} />
-                    <div>
+                  <div className="flex items-center gap-1">
+                    <CheckCircle2
+                      className="text-green-600 flex-shrink-0"
+                      size={14}
+                    />
+                    <div className="min-w-0">
                       <p className="text-xs text-subtitle-text">Sent</p>
-                      <p className="text-sm font-semibold text-label-text">
+                      <p className="text-xs font-semibold text-label-text">
                         {notification.sent_count}
                       </p>
                     </div>
                   </div>
 
                   {/* Failed Count */}
-                  <div className="flex items-center gap-2">
-                    <XCircle className="text-red-600" size={18} />
-                    <div>
+                  <div className="flex items-center gap-1">
+                    <XCircle className="text-red-600 flex-shrink-0" size={14} />
+                    <div className="min-w-0">
                       <p className="text-xs text-subtitle-text">Failed</p>
-                      <p className="text-sm font-semibold text-label-text">
+                      <p className="text-xs font-semibold text-label-text">
                         {notification.failed_count}
                       </p>
                     </div>
                   </div>
 
                   {/* Date */}
-                  <div className="flex items-center gap-2">
-                    <Calendar className="text-gray-400" size={18} />
-                    <div>
-                      <p className="text-xs text-subtitle-text">Sent At</p>
-                      <p className="text-sm font-semibold text-label-text">
+                  <div className="flex items-center gap-1">
+                    <Calendar
+                      className="text-gray-400 flex-shrink-0"
+                      size={14}
+                    />
+                    <div className="min-w-0">
+                      <p className="text-xs text-subtitle-text">Date</p>
+                      <p className="text-xs font-semibold text-label-text truncate">
                         {notification.sent_at
-                          ? formatDate(notification.sent_at)
-                          : "Not sent"}
+                          ? new Date(notification.sent_at).toLocaleDateString()
+                          : "N/A"}
                       </p>
                     </div>
                   </div>
@@ -253,14 +265,14 @@ export function NotificationHistoryList({
 
                 {/* Progress Bar */}
                 {notification.status === "COMPLETED" && (
-                  <div className="space-y-2">
+                  <div className="space-y-1 mb-2">
                     <div className="flex justify-between text-xs">
-                      <span className="text-subtitle-text">Success Rate</span>
+                      <span className="text-subtitle-text">Success</span>
                       <span className="font-semibold text-label-text">
-                        {successRate.toFixed(1)}%
+                        {successRate.toFixed(0)}%
                       </span>
                     </div>
-                    <div className="w-full bg-gray-200 rounded-full h-2 overflow-hidden">
+                    <div className="w-full bg-gray-200 rounded-full h-1.5 overflow-hidden">
                       <div
                         className="bg-gradient-to-r from-green-500 to-green-600 h-full rounded-full transition-all duration-500"
                         style={{ width: `${successRate}%` }}></div>
@@ -270,9 +282,9 @@ export function NotificationHistoryList({
 
                 {/* Sender Info */}
                 {notification.sender && (
-                  <div className="mt-3 pt-3 border-t border-gray-100">
-                    <p className="text-xs text-subtitle-text">
-                      Sent by{" "}
+                  <div className="pt-2 border-t border-gray-100 mt-auto">
+                    <p className="text-xs text-subtitle-text truncate">
+                      By{" "}
                       <span className="font-semibold text-label-text">
                         {notification.sender.first_name}{" "}
                         {notification.sender.last_name}
@@ -288,38 +300,16 @@ export function NotificationHistoryList({
 
       {/* Pagination */}
       {totalPages > 1 && (
-        <div className="flex items-center justify-center gap-2">
-          <button
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-            disabled={page === 1}
-            className="px-4 py-2 rounded-lg border border-gray-border disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50 transition-colors">
-            Previous
-          </button>
-
-          <div className="flex items-center gap-2">
-            {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-              const pageNum = i + 1;
-              return (
-                <button
-                  key={pageNum}
-                  onClick={() => setPage(pageNum)}
-                  className={`w-10 h-10 rounded-lg transition-all ${
-                    page === pageNum
-                      ? "bg-primary text-white shadow-md"
-                      : "border border-gray-border hover:bg-gray-50"
-                  }`}>
-                  {pageNum}
-                </button>
-              );
-            })}
-          </div>
-
-          <button
-            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            disabled={page === totalPages}
-            className="px-4 py-2 rounded-lg border border-gray-border disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50 transition-colors">
-            Next
-          </button>
+        <div className="flex items-center justify-center">
+          <Pagination
+            isCompact
+            showControls
+            showShadow
+            color="primary"
+            page={page}
+            total={totalPages}
+            onChange={setPage}
+          />
         </div>
       )}
     </div>

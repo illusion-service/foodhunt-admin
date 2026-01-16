@@ -1,41 +1,95 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo, useCallback } from "react";
 import {
+  Table,
+  TableHeader,
+  TableColumn,
+  TableBody,
+  TableRow,
+  TableCell,
+  Pagination,
+  Input,
   Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-} from "@mui/material";
-import { Loader2 } from "lucide-react";
+  Chip,
+  Dropdown,
+  DropdownTrigger,
+  DropdownMenu,
+  DropdownItem,
+  Spinner,
+  SortDescriptor,
+  ChipProps,
+  Skeleton,
+} from "@heroui/react";
+import {
+  Search,
+  MoreVertical,
+  Eye,
+  Shield,
+  Pause,
+  Play,
+  Users as UsersIcon,
+  CheckCircle2,
+  UserX,
+  Filter,
+  UserCog,
+} from "lucide-react";
 import { toast } from "sonner";
+import { User, PaginatedResponse, UserFilters } from "@/types/users";
+import UserDetailsModal from "./_components/UserDetailsModal";
+import PauseUserModal from "./_components/PauseUserModal";
 
-interface User {
-  id: string;
-  first_name: string;
-  last_name: string;
-  email: string;
-  is_admin: boolean;
-  created_at: string;
-  is_active: boolean;
-}
+const STATUS_COLOR_MAP: Record<string, ChipProps["color"]> = {
+  active: "success",
+  paused: "danger",
+  admin: "warning",
+  user: "default",
+};
 
 export default function UsersPage() {
   const [users, setUsers] = useState<User[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [selectedUser, setSelectedUser] = useState<User | null>(null);
-  const [actionType, setActionType] = useState<
-    "activate" | "deactivate" | null
-  >(null);
+  const [loading, setLoading] = useState(true);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
+  const [sortDescriptor, setSortDescriptor] = useState<SortDescriptor>({
+    column: "created_at",
+    direction: "descending",
+  });
 
-  const fetchUsers = async () => {
+  const [filters, setFilters] = useState<UserFilters>({
+    search: "",
+    isAdmin: "all",
+    isPaused: "all",
+  });
+
+  const [selectedUser, setSelectedUser] = useState<User | null>(null);
+  const [detailsModalOpen, setDetailsModalOpen] = useState(false);
+  const [pauseModalOpen, setPauseModalOpen] = useState(false);
+  const [userToPause, setUserToPause] = useState<User | null>(null);
+
+  const fetchUsers = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/admin/users");
-      const data = await res.json();
+      const params = new URLSearchParams({
+        page: page.toString(),
+        limit: rowsPerPage.toString(),
+        sortBy: (sortDescriptor.column as string) || "created_at",
+        sortOrder: sortDescriptor.direction === "ascending" ? "asc" : "desc",
+      });
+
+      if (filters.search) params.append("search", filters.search);
+      if (filters.isAdmin !== "all")
+        params.append("filterAdmin", filters.isAdmin);
+      if (filters.isPaused !== "all")
+        params.append("filterPaused", filters.isPaused);
+
+      const res = await fetch(`/api/admin/users?${params}`);
+      const data: PaginatedResponse<User> = await res.json();
+
       if (res.ok) {
-        setUsers(data);
+        setUsers(data.data);
+        setTotal(data.total);
       } else {
         toast.error("Failed to load users");
       }
@@ -44,133 +98,477 @@ export default function UsersPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [page, rowsPerPage, sortDescriptor, filters]);
 
-  const handleAction = async () => {
-    if (!selectedUser || !actionType) return;
+  useEffect(() => {
+    fetchUsers();
+  }, [fetchUsers]);
 
+  // Debounced search
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setPage(1);
+      fetchUsers();
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [filters.search]);
+
+  const handleToggleAdmin = async (userId: string) => {
     try {
-      const res = await fetch(
-        `/api/admin/users/${selectedUser.id}/${actionType}`,
-        {
-          method: "POST",
-        }
-      );
+      const res = await fetch(`/api/admin/users/${userId}/toggle-admin`, {
+        method: "POST",
+      });
       const result = await res.json();
+
       if (res.ok) {
         toast.success(result.message);
         fetchUsers();
+        if (selectedUser?.id === userId) {
+          setSelectedUser(result.user);
+        }
       } else {
         toast.error(result.error);
       }
     } catch {
-      toast.error("Server error");
-    } finally {
-      setSelectedUser(null);
-      setActionType(null);
+      toast.error("Failed to update user");
     }
   };
 
-  useEffect(() => {
-    fetchUsers();
+  const handleTogglePause = async (userId: string, reason?: string) => {
+    try {
+      const res = await fetch(`/api/admin/users/${userId}/toggle-pause`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ paused_reason: reason }),
+      });
+      const result = await res.json();
+
+      if (res.ok) {
+        toast.success(result.message);
+        fetchUsers();
+        if (selectedUser?.id === userId) {
+          setSelectedUser(result.user);
+        }
+      } else {
+        toast.error(result.error);
+      }
+    } catch {
+      toast.error("Failed to update user");
+    }
+  };
+
+  const handleViewDetails = (user: User) => {
+    setSelectedUser(user);
+    setDetailsModalOpen(true);
+  };
+
+  const handlePauseClick = (user: User) => {
+    if (user.is_paused) {
+      handleTogglePause(user.id);
+    } else {
+      setUserToPause(user);
+      setPauseModalOpen(true);
+    }
+  };
+
+  const handlePauseConfirm = (reason: string) => {
+    if (userToPause) {
+      handleTogglePause(userToPause.id, reason);
+    }
+  };
+
+  const pages = Math.ceil(total / rowsPerPage);
+
+  // Stats calculations
+  const stats = useMemo(() => {
+    return {
+      total: total,
+      active: users.filter((u) => !u.is_paused).length,
+      paused: users.filter((u) => u.is_paused).length,
+      admins: users.filter((u) => u.is_admin).length,
+    };
+  }, [users, total]);
+
+  const renderCell = useCallback((user: User, columnKey: React.Key) => {
+    switch (columnKey) {
+      case "name":
+        return (
+          <div className="flex flex-col">
+            <p className="font-medium">
+              {user.first_name && user.last_name
+                ? `${user.first_name} ${user.last_name}`
+                : "Unnamed User"}
+            </p>
+            <p className="text-xs text-subtitle-text">{user.email}</p>
+          </div>
+        );
+      case "phone_number":
+        return (
+          <p className="text-sm">
+            {user.phone_number || <span className="text-gray-400">N/A</span>}
+          </p>
+        );
+      case "is_admin":
+        return (
+          <Chip
+            color={
+              user.is_admin ? STATUS_COLOR_MAP.admin : STATUS_COLOR_MAP.user
+            }
+            size="sm"
+            variant="flat"
+            startContent={<Shield size={14} />}>
+            {user.is_admin ? "Admin" : "User"}
+          </Chip>
+        );
+      case "is_paused":
+        return (
+          <Chip
+            color={
+              user.is_paused ? STATUS_COLOR_MAP.paused : STATUS_COLOR_MAP.active
+            }
+            size="sm"
+            variant="flat"
+            startContent={
+              user.is_paused ? <Pause size={14} /> : <CheckCircle2 size={14} />
+            }>
+            {user.is_paused ? "Paused" : "Active"}
+          </Chip>
+        );
+      case "onboarding_complete":
+        return (
+          <Chip
+            color={user.onboarding_complete ? "success" : "default"}
+            size="sm"
+            variant="dot">
+            {user.onboarding_complete ? "Complete" : "Incomplete"}
+          </Chip>
+        );
+      case "created_at":
+        return (
+          <p className="text-sm">
+            {new Date(user.created_at).toLocaleDateString()}
+          </p>
+        );
+      case "actions":
+        return (
+          <div className="relative flex justify-end items-center gap-2">
+            <Dropdown>
+              <DropdownTrigger>
+                <Button isIconOnly size="sm" variant="light">
+                  <MoreVertical size={18} />
+                </Button>
+              </DropdownTrigger>
+              <DropdownMenu aria-label="User actions">
+                <DropdownItem
+                  key="view"
+                  startContent={<Eye size={16} />}
+                  onPress={() => handleViewDetails(user)}>
+                  View Details
+                </DropdownItem>
+                <DropdownItem
+                  key="admin"
+                  startContent={<Shield size={16} />}
+                  onPress={() => handleToggleAdmin(user.id)}>
+                  {user.is_admin ? "Remove Admin" : "Make Admin"}
+                </DropdownItem>
+                <DropdownItem
+                  key="pause"
+                  startContent={
+                    user.is_paused ? <Play size={16} /> : <Pause size={16} />
+                  }
+                  color={user.is_paused ? "success" : "danger"}
+                  className={user.is_paused ? "" : "text-danger"}
+                  onPress={() => handlePauseClick(user)}>
+                  {user.is_paused ? "Unpause User" : "Pause User"}
+                </DropdownItem>
+              </DropdownMenu>
+            </Dropdown>
+          </div>
+        );
+      default:
+        return null;
+    }
   }, []);
 
-  const total = users.length;
-  const active = users.filter((u) => u.is_active).length;
-  const inactive = total - active;
+  const topContent = useMemo(() => {
+    return (
+      <div className="flex flex-col gap-4">
+        <div className="flex justify-between gap-3 items-end">
+          <Input
+            isClearable
+            className="w-full sm:max-w-[44%]"
+            placeholder="Search by name or email..."
+            startContent={<Search size={18} />}
+            value={filters.search}
+            onClear={() => setFilters({ ...filters, search: "" })}
+            onValueChange={(value) => setFilters({ ...filters, search: value })}
+          />
+          <div className="flex gap-3">
+            <Dropdown>
+              <DropdownTrigger>
+                <Button
+                  variant="flat"
+                  startContent={<Filter size={18} />}
+                  className="bg-gray-bg">
+                  Filter
+                </Button>
+              </DropdownTrigger>
+              <DropdownMenu
+                disallowEmptySelection
+                aria-label="Filter options"
+                closeOnSelect={false}
+                selectionMode="multiple">
+                <DropdownItem
+                  key="all-users"
+                  onPress={() => setFilters({ ...filters, isAdmin: "all" })}>
+                  All Users
+                </DropdownItem>
+                <DropdownItem
+                  key="admins-only"
+                  onPress={() => setFilters({ ...filters, isAdmin: "admin" })}>
+                  Admins Only
+                </DropdownItem>
+                <DropdownItem
+                  key="users-only"
+                  onPress={() => setFilters({ ...filters, isAdmin: "user" })}>
+                  Users Only
+                </DropdownItem>
+                <DropdownItem
+                  key="active-only"
+                  onPress={() =>
+                    setFilters({ ...filters, isPaused: "active" })
+                  }>
+                  Active Only
+                </DropdownItem>
+                <DropdownItem
+                  key="paused-only"
+                  onPress={() =>
+                    setFilters({ ...filters, isPaused: "paused" })
+                  }>
+                  Paused Only
+                </DropdownItem>
+              </DropdownMenu>
+            </Dropdown>
+          </div>
+        </div>
+        <div className="flex justify-between items-center">
+          <span className="text-subtitle-text text-sm">
+            Total {total} users
+          </span>
+          <label className="flex items-center text-subtitle-text text-sm">
+            Rows per page:
+            <select
+              className="bg-transparent outline-none text-subtitle-text text-sm ml-2"
+              onChange={(e) => {
+                setRowsPerPage(Number(e.target.value));
+                setPage(1);
+              }}>
+              <option value="10">10</option>
+              <option value="25">25</option>
+              <option value="50">50</option>
+              <option value="100">100</option>
+            </select>
+          </label>
+        </div>
+      </div>
+    );
+  }, [filters, total]);
+
+  const bottomContent = useMemo(() => {
+    return (
+      <div className="py-2 px-2 flex justify-between items-center">
+        <span className="w-[30%] text-sm text-subtitle-text">
+          {users.length > 0
+            ? `${(page - 1) * rowsPerPage + 1}-${Math.min(
+                page * rowsPerPage,
+                total
+              )} of ${total}`
+            : "No users"}
+        </span>
+        <Pagination
+          isCompact
+          showControls
+          showShadow
+          color="primary"
+          page={page}
+          total={pages || 1}
+          onChange={setPage}
+        />
+        <div className="hidden sm:flex w-[30%] justify-end gap-2" />
+      </div>
+    );
+  }, [page, pages, users.length, rowsPerPage, total]);
 
   return (
-    <div className="p-4 space-y-8 max-w-6xl mx-auto">
-      <h2 className="text-2xl font-bold">Users Management</h2>
-
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white p-4 rounded-xl border text-center">
-          <p className="text-gray-500 text-sm">Total Users</p>
-          <p className="text-xl font-semibold">{total}</p>
-        </div>
-        <div className="bg-white p-4 rounded-xl border text-center">
-          <p className="text-gray-500 text-sm">Active</p>
-          <p className="text-xl font-semibold">{active}</p>
-        </div>
-        <div className="bg-white p-4 rounded-xl border text-center">
-          <p className="text-gray-500 text-sm">Disabled</p>
-          <p className="text-xl font-semibold">{inactive}</p>
+    <div className="min-h-screen space-y-6">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold text-body-text flex items-center gap-3">
+            <div className="bg-gradient-to-br from-primary to-orange-600 p-3 rounded-2xl shadow-lg">
+              <UserCog className="text-white" size={28} />
+            </div>
+            Users Management
+          </h1>
+          <p className="text-subtitle-text mt-2">
+            Manage user accounts, permissions, and access
+          </p>
         </div>
       </div>
 
-      <div className="bg-white border rounded-xl overflow-x-auto">
-        {loading ? (
-          <div className="flex justify-center p-10">
-            <Loader2 className="animate-spin" />
-          </div>
-        ) : (
-          <table className="min-w-full text-sm text-left">
-            <thead className="bg-gray-50 text-gray-700 font-semibold">
-              <tr>
-                <th className="px-4 py-3">Name</th>
-                <th className="px-4 py-3">Email</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {users.map((user) => (
-                <tr key={user.id} className="border-t">
-                  <td className="px-4 py-3">
-                    {user.first_name} {user.last_name}
-                  </td>
-                  <td className="px-4 py-3">{user.email}</td>
-                  <td className="px-4 py-3">
-                    {user.is_active ? "Active" : "Disabled"}
-                  </td>
-                  <td className="px-4 py-3">
-                    {user.is_active ? (
-                      <Button
-                        variant="outlined"
-                        color="error"
-                        onClick={() => {
-                          setSelectedUser(user);
-                          setActionType("deactivate");
-                        }}>
-                        Deactivate
-                      </Button>
-                    ) : (
-                      <Button
-                        variant="outlined"
-                        color="success"
-                        onClick={() => {
-                          setSelectedUser(user);
-                          setActionType("activate");
-                        }}>
-                        Activate
-                      </Button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
+      {/* Stats Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatsCard
+          title="Total Users"
+          value={stats.total}
+          icon={UsersIcon}
+          color="bg-gradient-to-br from-blue-500 to-blue-600"
+          loading={loading}
+        />
+        <StatsCard
+          title="Active Users"
+          value={stats.active}
+          icon={CheckCircle2}
+          color="bg-gradient-to-br from-green-500 to-green-600"
+          loading={loading}
+        />
+        <StatsCard
+          title="Paused Users"
+          value={stats.paused}
+          icon={UserX}
+          color="bg-gradient-to-br from-red-500 to-red-600"
+          loading={loading}
+        />
+        <StatsCard
+          title="Administrators"
+          value={stats.admins}
+          icon={Shield}
+          color="bg-gradient-to-br from-orange-500 to-orange-600"
+          loading={loading}
+        />
       </div>
 
-      <Dialog
-        open={!!selectedUser && !!actionType}
-        onClose={() => setSelectedUser(null)}>
-        <DialogTitle>Confirm Action</DialogTitle>
-        <DialogContent>
-          Are you sure you want to {actionType} this user?
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setSelectedUser(null)}>Cancel</Button>
-          <Button
-            onClick={handleAction}
-            variant="contained"
-            color={actionType === "activate" ? "success" : "error"}>
-            Confirm
-          </Button>
-        </DialogActions>
-      </Dialog>
+      {/* Table */}
+      <div className="bg-white rounded-2xl shadow-sm border border-gray-border p-5">
+        <Table
+          aria-label="Users table with pagination"
+          isHeaderSticky
+          bottomContent={bottomContent}
+          bottomContentPlacement="outside"
+          sortDescriptor={sortDescriptor}
+          topContent={topContent}
+          topContentPlacement="outside"
+          onSortChange={setSortDescriptor}
+          classNames={{
+            wrapper: "min-h-[400px]",
+          }}>
+          <TableHeader>
+            <TableColumn key="name" allowsSorting>
+              NAME
+            </TableColumn>
+            <TableColumn key="phone_number">PHONE</TableColumn>
+            <TableColumn key="is_admin" allowsSorting>
+              ROLE
+            </TableColumn>
+            <TableColumn key="is_paused" allowsSorting>
+              STATUS
+            </TableColumn>
+            <TableColumn key="onboarding_complete" allowsSorting>
+              ONBOARDING
+            </TableColumn>
+            <TableColumn key="created_at" allowsSorting>
+              CREATED
+            </TableColumn>
+            <TableColumn key="actions">ACTIONS</TableColumn>
+          </TableHeader>
+          <TableBody
+            items={users}
+            isLoading={loading}
+            loadingContent={<Spinner label="Loading users..." />}
+            emptyContent={<EmptyState />}>
+            {(item) => (
+              <TableRow key={item.id}>
+                {(columnKey) => (
+                  <TableCell>{renderCell(item, columnKey)}</TableCell>
+                )}
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </div>
+
+      {/* Modals */}
+      <UserDetailsModal
+        user={selectedUser}
+        isOpen={detailsModalOpen}
+        onClose={() => setDetailsModalOpen(false)}
+        onToggleAdmin={handleToggleAdmin}
+        onTogglePause={(userId) => {
+          const user = users.find((u) => u.id === userId);
+          if (user) handlePauseClick(user);
+        }}
+      />
+
+      <PauseUserModal
+        isOpen={pauseModalOpen}
+        onClose={() => setPauseModalOpen(false)}
+        onConfirm={handlePauseConfirm}
+        userName={
+          userToPause?.first_name && userToPause?.last_name
+            ? `${userToPause.first_name} ${userToPause.last_name}`
+            : userToPause?.email || "User"
+        }
+      />
     </div>
   );
 }
 
+interface StatsCardProps {
+  title: string;
+  value: number;
+  icon: React.ElementType;
+  color: string;
+  loading: boolean;
+}
+
+function StatsCard({
+  title,
+  value,
+  icon: Icon,
+  color,
+  loading,
+}: StatsCardProps) {
+  return (
+    <div className="bg-white rounded-2xl shadow-sm border border-gray-border p-5 hover:shadow-md transition-all duration-300 group">
+      <div className="flex items-start justify-between mb-3">
+        <div
+          className={`${color} p-3 rounded-xl shadow-lg group-hover:scale-110 transition-transform duration-300`}>
+          <Icon className="text-white" size={24} />
+        </div>
+      </div>
+      <div>
+        <p className="text-subtitle-text text-sm font-medium mb-1">{title}</p>
+        {loading ? (
+          <Skeleton className="h-8 w-16 rounded-lg" />
+        ) : (
+          <p className="text-3xl font-bold text-body-text">{value}</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function EmptyState() {
+  return (
+    <div className="flex flex-col items-center justify-center py-12">
+      <UserX className="text-gray-400 mb-4" size={64} />
+      <h3 className="text-xl font-semibold text-body-text mb-2">
+        No users found
+      </h3>
+      <p className="text-subtitle-text text-sm">
+        Try adjusting your search or filter criteria
+      </p>
+    </div>
+  );
+}

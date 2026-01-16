@@ -8,8 +8,8 @@ import {
   Users,
   TrendingUp,
   CheckCircle2,
-  Loader2,
 } from "lucide-react";
+import { Skeleton } from "@heroui/react";
 import { toast } from "sonner";
 import { NotificationStats } from "@/types";
 import { SendNotificationForm } from "./_components/SendNotificationForm";
@@ -166,10 +166,7 @@ function StatsCard({
       <div>
         <p className="text-subtitle-text text-sm font-medium mb-1">{title}</p>
         {loading ? (
-          <div className="flex items-center gap-2">
-            <Loader2 className="animate-spin text-gray-400" size={20} />
-            <span className="text-gray-400">Loading...</span>
-          </div>
+          <Skeleton className="h-9 w-20 rounded-lg" />
         ) : (
           <p className="text-3xl font-bold text-body-text">{value}</p>
         )}

@@ -1,24 +1,25 @@
 "use client";
 
 import { useState } from "react";
-import {
-  AlertCircle,
-  Send,
-  Users as UsersIcon,
-  Globe,
-  Loader2,
-} from "lucide-react";
+import { AlertCircle, Send, Users as UsersIcon, Globe } from "lucide-react";
 import { toast } from "sonner";
 import { NotificationPayload, NotificationTargetType } from "@/types";
 import { UserSelector } from "./UserSelector";
 import { NotificationPreview } from "./NotificationPreview";
 import {
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
+  Modal,
+  ModalContent,
+  ModalHeader,
+  ModalBody,
+  ModalFooter,
   Button,
-} from "@mui/material";
+  Input,
+  Textarea,
+  RadioGroup,
+  Radio,
+  Card,
+  CardBody,
+} from "@heroui/react";
 
 interface SendNotificationFormProps {
   onSuccess: () => void;
@@ -115,152 +116,143 @@ export function SendNotificationForm({ onSuccess }: SendNotificationFormProps) {
   return (
     <div className="space-y-6">
       {/* Alert Info */}
-      <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 flex items-start gap-3">
-        <AlertCircle className="text-blue-600 flex-shrink-0 mt-0.5" size={20} />
-        <div className="flex-1">
-          <p className="text-sm text-blue-900 font-medium">
-            Notification Guidelines
-          </p>
-          <p className="text-sm text-blue-700 mt-1">
-            Keep your message clear and concise. Notifications are most
-            effective when they&apos;re actionable and relevant.
-          </p>
-        </div>
-      </div>
+      <Card className="bg-blue-50 border-blue-200">
+        <CardBody className="flex flex-row items-start gap-3 p-4">
+          <AlertCircle
+            className="text-blue-600 flex-shrink-0 mt-0.5"
+            size={20}
+          />
+          <div className="flex-1">
+            <p className="text-sm text-blue-900 font-medium">
+              Notification Guidelines
+            </p>
+            <p className="text-sm text-blue-700 mt-1">
+              Keep your message clear and concise. Notifications are most
+              effective when they&apos;re actionable and relevant.
+            </p>
+          </div>
+        </CardBody>
+      </Card>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Form Section */}
         <div className="space-y-5">
           {/* Title Input */}
-          <div>
-            <label className="block text-sm font-semibold text-label-text mb-2">
-              Notification Title <span className="text-error">*</span>
-            </label>
-            <input
-              type="text"
-              value={title}
-              onChange={(e) => {
-                setTitle(e.target.value);
-                if (errors.title) setErrors({ ...errors, title: undefined });
-              }}
-              placeholder="e.g., New Feature Available!"
-              maxLength={100}
-              className={`w-full px-4 py-3 rounded-xl border ${
-                errors.title
-                  ? "border-error focus:ring-error"
-                  : "border-gray-border focus:ring-primary"
-              } focus:outline-none focus:ring-2 transition-all`}
-            />
-            <div className="flex justify-between items-center mt-2">
-              {errors.title ? (
-                <span className="text-xs text-error">{errors.title}</span>
-              ) : (
-                <span className="text-xs text-subtitle-text">
-                  Keep it short and attention-grabbing
-                </span>
-              )}
+          <Input
+            label="Notification Title"
+            placeholder="e.g., New Feature Available!"
+            value={title}
+            onValueChange={(value) => {
+              setTitle(value);
+              if (errors.title) setErrors({ ...errors, title: undefined });
+            }}
+            maxLength={100}
+            isRequired
+            isInvalid={!!errors.title}
+            errorMessage={errors.title}
+            description={
+              !errors.title && "Keep it short and attention-grabbing"
+            }
+            variant="bordered"
+            classNames={{
+              label: "text-label-text font-semibold",
+              input: "text-body-text",
+            }}
+            endContent={
               <span
                 className={`text-xs ${
                   title.length > 100 ? "text-error" : "text-subtitle-text"
                 }`}>
                 {title.length}/100
               </span>
-            </div>
-          </div>
+            }
+          />
 
           {/* Body Textarea */}
-          <div>
-            <label className="block text-sm font-semibold text-label-text mb-2">
-              Message <span className="text-error">*</span>
-            </label>
-            <textarea
-              value={body}
-              onChange={(e) => {
-                setBody(e.target.value);
-                if (errors.body) setErrors({ ...errors, body: undefined });
-              }}
-              placeholder="Write your notification message here..."
-              maxLength={500}
-              rows={5}
-              className={`w-full px-4 py-3 rounded-xl border ${
-                errors.body
-                  ? "border-error focus:ring-error"
-                  : "border-gray-border focus:ring-primary"
-              } focus:outline-none focus:ring-2 transition-all resize-none`}
-            />
-            <div className="flex justify-between items-center mt-2">
-              {errors.body ? (
-                <span className="text-xs text-error">{errors.body}</span>
-              ) : (
-                <span className="text-xs text-subtitle-text">
-                  Provide clear and actionable information
-                </span>
-              )}
+          <Textarea
+            label="Message"
+            placeholder="Write your notification message here..."
+            value={body}
+            onValueChange={(value) => {
+              setBody(value);
+              if (errors.body) setErrors({ ...errors, body: undefined });
+            }}
+            maxLength={500}
+            minRows={5}
+            isRequired
+            isInvalid={!!errors.body}
+            errorMessage={errors.body}
+            description={
+              !errors.body && "Provide clear and actionable information"
+            }
+            variant="bordered"
+            classNames={{
+              label: "text-label-text font-semibold",
+              input: "text-body-text",
+            }}
+            endContent={
               <span
                 className={`text-xs ${
                   body.length > 500 ? "text-error" : "text-subtitle-text"
                 }`}>
                 {body.length}/500
               </span>
-            </div>
-          </div>
+            }
+          />
 
           {/* Target Type Selection */}
           <div>
             <label className="block text-sm font-semibold text-label-text mb-3">
               Send To <span className="text-error">*</span>
             </label>
-            <div className="grid grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={() => setTargetType("ALL")}
-                className={`p-4 rounded-xl border-2 transition-all duration-300 flex flex-col items-center gap-2 ${
-                  targetType === "ALL"
-                    ? "border-primary bg-orange-50 shadow-md"
-                    : "border-gray-border hover:border-gray-400 hover:shadow-sm"
-                }`}>
-                <div
-                  className={`p-2 rounded-lg ${
-                    targetType === "ALL"
-                      ? "bg-primary text-white"
-                      : "bg-gray-100 text-gray-600"
-                  }`}>
-                  <Globe size={24} />
+            <RadioGroup
+              value={targetType}
+              onValueChange={(value) =>
+                setTargetType(value as NotificationTargetType)
+              }
+              orientation="horizontal"
+              classNames={{
+                wrapper: "gap-3",
+              }}>
+              <Radio
+                value="ALL"
+                description="Send to all registered users"
+                classNames={{
+                  base: "flex-1 max-w-none m-0 bg-content1 hover:bg-content2 items-center justify-between flex-row-reverse cursor-pointer rounded-xl border-2 border-gray-border data-[selected=true]:border-primary p-4 transition-all",
+                  labelWrapper: "ml-0",
+                }}>
+                <div className="flex items-center gap-3">
+                  <div
+                    className={`p-2 rounded-lg ${
+                      targetType === "ALL"
+                        ? "bg-primary text-white"
+                        : "bg-gray-100 text-gray-600"
+                    }`}>
+                    <Globe size={20} />
+                  </div>
+                  <span className="font-semibold">All Users</span>
                 </div>
-                <span
-                  className={`font-semibold ${
-                    targetType === "ALL" ? "text-primary" : "text-label-text"
-                  }`}>
-                  All Users
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setTargetType("SPECIFIC")}
-                className={`p-4 rounded-xl border-2 transition-all duration-300 flex flex-col items-center gap-2 ${
-                  targetType === "SPECIFIC"
-                    ? "border-primary bg-orange-50 shadow-md"
-                    : "border-gray-border hover:border-gray-400 hover:shadow-sm"
-                }`}>
-                <div
-                  className={`p-2 rounded-lg ${
-                    targetType === "SPECIFIC"
-                      ? "bg-primary text-white"
-                      : "bg-gray-100 text-gray-600"
-                  }`}>
-                  <UsersIcon size={24} />
+              </Radio>
+              <Radio
+                value="SPECIFIC"
+                description="Select specific users to notify"
+                classNames={{
+                  base: "flex-1 max-w-none m-0 bg-content1 hover:bg-content2 items-center justify-between flex-row-reverse cursor-pointer rounded-xl border-2 border-gray-border data-[selected=true]:border-primary p-4 transition-all",
+                  labelWrapper: "ml-0",
+                }}>
+                <div className="flex items-center gap-3">
+                  <div
+                    className={`p-2 rounded-lg ${
+                      targetType === "SPECIFIC"
+                        ? "bg-primary text-white"
+                        : "bg-gray-100 text-gray-600"
+                    }`}>
+                    <UsersIcon size={20} />
+                  </div>
+                  <span className="font-semibold">Specific Users</span>
                 </div>
-                <span
-                  className={`font-semibold ${
-                    targetType === "SPECIFIC"
-                      ? "text-primary"
-                      : "text-label-text"
-                  }`}>
-                  Specific Users
-                </span>
-              </button>
-            </div>
+              </Radio>
+            </RadioGroup>
           </div>
 
           {/* User Selector */}
@@ -272,25 +264,16 @@ export function SendNotificationForm({ onSuccess }: SendNotificationFormProps) {
           )}
 
           {/* Submit Button */}
-          <button
-            onClick={handleSubmit}
-            disabled={sending}
-            className="w-full bg-gradient-to-r from-primary to-orange-600 text-white font-semibold py-4 px-6 rounded-xl hover:shadow-lg transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 group">
-            {sending ? (
-              <>
-                <Loader2 className="animate-spin" size={20} />
-                Sending...
-              </>
-            ) : (
-              <>
-                <Send
-                  size={20}
-                  className="group-hover:translate-x-1 transition-transform"
-                />
-                Send Notification
-              </>
-            )}
-          </button>
+          <Button
+            color="primary"
+            size="lg"
+            onPress={handleSubmit}
+            isLoading={sending}
+            isDisabled={sending}
+            startContent={!sending && <Send size={20} />}
+            className="w-full font-semibold">
+            {sending ? "Sending..." : "Send Notification"}
+          </Button>
         </div>
 
         {/* Preview Section */}
@@ -299,38 +282,39 @@ export function SendNotificationForm({ onSuccess }: SendNotificationFormProps) {
         </div>
       </div>
 
-      {/* Confirmation Dialog */}
-      <Dialog
-        open={showConfirmDialog}
+      {/* Confirmation Modal */}
+      <Modal
+        isOpen={showConfirmDialog}
         onClose={() => setShowConfirmDialog(false)}>
-        <DialogTitle>Confirm Send Notification</DialogTitle>
-        <DialogContent>
-          <p className="text-subtitle-text">
-            Are you sure you want to send this notification to{" "}
-            <strong>
-              {targetType === "ALL"
-                ? "all users"
-                : `${selectedUserIds.length} selected user${
-                    selectedUserIds.length !== 1 ? "s" : ""
-                  }`}
-            </strong>
-            ?
-          </p>
-          <div className="mt-4 p-4 bg-gray-50 rounded-lg">
-            <p className="font-semibold text-sm text-label-text">{title}</p>
-            <p className="text-sm text-subtitle-text mt-1">{body}</p>
-          </div>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setShowConfirmDialog(false)}>Cancel</Button>
-          <Button
-            onClick={handleConfirmSend}
-            variant="contained"
-            style={{ backgroundColor: "#FF7916" }}>
-            Confirm Send
-          </Button>
-        </DialogActions>
-      </Dialog>
+        <ModalContent>
+          <ModalHeader>Confirm Send Notification</ModalHeader>
+          <ModalBody>
+            <p className="text-subtitle-text">
+              Are you sure you want to send this notification to{" "}
+              <strong>
+                {targetType === "ALL"
+                  ? "all users"
+                  : `${selectedUserIds.length} selected user${
+                      selectedUserIds.length !== 1 ? "s" : ""
+                    }`}
+              </strong>
+              ?
+            </p>
+            <div className="mt-4 p-4 bg-gray-bg rounded-lg">
+              <p className="font-semibold text-sm text-label-text">{title}</p>
+              <p className="text-sm text-subtitle-text mt-1">{body}</p>
+            </div>
+          </ModalBody>
+          <ModalFooter>
+            <Button variant="light" onPress={() => setShowConfirmDialog(false)}>
+              Cancel
+            </Button>
+            <Button color="primary" onPress={handleConfirmSend}>
+              Confirm Send
+            </Button>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
     </div>
   );
 }
