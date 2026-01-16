@@ -41,10 +41,15 @@ import { toast } from "sonner";
 
 interface IApplication {
   id: string;
+  created_at: string;
   full_name: string;
   business_name: string;
   email: string;
   phone_number: string;
+  is_registered: boolean;
+  business_address: string;
+  cuisine_type: string;
+  store_description: string;
   status: "pending" | "accepted" | "rejected";
   signup_code?: string;
 }
@@ -64,6 +69,9 @@ export default function StoreApplicationsPage() {
     "all" | "pending" | "accepted" | "rejected"
   >("all");
   const [searchQuery, setSearchQuery] = useState("");
+  const [viewApplication, setViewApplication] = useState<IApplication | null>(
+    null
+  );
   const [confirmDialog, setConfirmDialog] = useState<{
     application: IApplication;
     action: "accept" | "reject";
@@ -198,14 +206,20 @@ export default function StoreApplicationsPage() {
       case "actions":
         return (
           <div className="relative flex justify-end items-center gap-2">
-            {app.status === "pending" ? (
-              <Dropdown>
-                <DropdownTrigger>
-                  <Button isIconOnly size="sm" variant="light">
-                    <MoreVertical size={18} />
-                  </Button>
-                </DropdownTrigger>
-                <DropdownMenu aria-label="Application actions">
+            <Dropdown>
+              <DropdownTrigger>
+                <Button isIconOnly size="sm" variant="light">
+                  <MoreVertical size={18} />
+                </Button>
+              </DropdownTrigger>
+              <DropdownMenu aria-label="Application actions">
+                <DropdownItem
+                  key="view"
+                  startContent={<FileText size={16} />}
+                  onPress={() => setViewApplication(app)}>
+                  View Details
+                </DropdownItem>
+                {app.status === "pending" ? (
                   <DropdownItem
                     key="accept"
                     startContent={<CheckCircle2 size={16} />}
@@ -215,6 +229,8 @@ export default function StoreApplicationsPage() {
                     }>
                     Accept Application
                   </DropdownItem>
+                ) : null}
+                {app.status === "pending" ? (
                   <DropdownItem
                     key="reject"
                     startContent={<XCircle size={16} />}
@@ -225,11 +241,9 @@ export default function StoreApplicationsPage() {
                     }>
                     Reject Application
                   </DropdownItem>
-                </DropdownMenu>
-              </Dropdown>
-            ) : (
-              <span className="text-xs text-subtitle-text">No actions</span>
-            )}
+                ) : null}
+              </DropdownMenu>
+            </Dropdown>
           </div>
         );
       default:
@@ -438,6 +452,166 @@ export default function StoreApplicationsPage() {
                 {confirmDialog.action === "accept" ? "Accept" : "Reject"}
               </Button>
             </ModalFooter>
+          </ModalContent>
+        </Modal>
+      )}
+
+      {/* View Details Modal */}
+      {viewApplication && (
+        <Modal
+          size="2xl"
+          isOpen={!!viewApplication}
+          onClose={() => setViewApplication(null)}
+          scrollBehavior="inside">
+          <ModalContent>
+            {(onClose) => (
+              <>
+                <ModalHeader className="flex flex-col gap-1">
+                  Application Details
+                  <span className="text-sm font-normal text-subtitle-text">
+                    Submitted on{" "}
+                    {new Date(viewApplication.created_at).toLocaleDateString()}
+                  </span>
+                </ModalHeader>
+                <ModalBody>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="space-y-4">
+                      <h3 className="text-lg font-semibold flex items-center gap-2">
+                        <FileText size={20} className="text-primary" />
+                        Business Info
+                      </h3>
+                      <div className="space-y-3 p-4 bg-gray-50 rounded-lg">
+                        <div>
+                          <p className="text-xs text-subtitle-text uppercase font-bold">
+                            Business Name
+                          </p>
+                          <p className="font-medium">
+                            {viewApplication.business_name}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-subtitle-text uppercase font-bold">
+                            Cuisine Type
+                          </p>
+                          <p className="font-medium">
+                            {viewApplication.cuisine_type}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-subtitle-text uppercase font-bold">
+                            Address
+                          </p>
+                          <p className="font-medium">
+                            {viewApplication.business_address}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-subtitle-text uppercase font-bold">
+                            Registration Status
+                          </p>
+                          <Chip
+                            size="sm"
+                            color={
+                              viewApplication.is_registered
+                                ? "success"
+                                : "warning"
+                            }
+                            variant="flat">
+                            {viewApplication.is_registered
+                              ? "Registered Business"
+                              : "Unregistered"}
+                          </Chip>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="space-y-4">
+                      <h3 className="text-lg font-semibold flex items-center gap-2">
+                        <FileText size={20} className="text-primary" />
+                        Contact Info
+                      </h3>
+                      <div className="space-y-3 p-4 bg-gray-50 rounded-lg">
+                        <div>
+                          <p className="text-xs text-subtitle-text uppercase font-bold">
+                            Applicant Name
+                          </p>
+                          <p className="font-medium">
+                            {viewApplication.full_name}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-subtitle-text uppercase font-bold">
+                            Email
+                          </p>
+                          <div className="flex items-center gap-2">
+                            <Mail size={16} className="text-subtitle-text" />
+                            <a
+                              href={`mailto:${viewApplication.email}`}
+                              className="text-primary hover:underline">
+                              {viewApplication.email}
+                            </a>
+                          </div>
+                        </div>
+                        <div>
+                          <p className="text-xs text-subtitle-text uppercase font-bold">
+                            Phone
+                          </p>
+                          <div className="flex items-center gap-2">
+                            <Phone size={16} className="text-subtitle-text" />
+                            <a
+                              href={`tel:${viewApplication.phone_number}`}
+                              className="text-primary hover:underline">
+                              {viewApplication.phone_number}
+                            </a>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="md:col-span-2 space-y-2">
+                      <h3 className="text-lg font-semibold">Description</h3>
+                      <div className="p-4 bg-gray-50 rounded-lg text-sm text-body-text whitespace-pre-wrap">
+                        {viewApplication.store_description}
+                      </div>
+                    </div>
+                  </div>
+                </ModalBody>
+                <ModalFooter>
+                  <Button variant="light" onPress={onClose}>
+                    Close
+                  </Button>
+                  {viewApplication.status === "pending" && (
+                    <>
+                      <Button
+                        color="danger"
+                        variant="flat"
+                        startContent={<XCircle size={18} />}
+                        onPress={() => {
+                          onClose();
+                          setConfirmDialog({
+                            application: viewApplication,
+                            action: "reject",
+                          });
+                        }}>
+                        Reject
+                      </Button>
+                      <Button
+                        color="success"
+                        startContent={<CheckCircle2 size={18} />}
+                        onPress={() => {
+                          onClose();
+                          setConfirmDialog({
+                            application: viewApplication,
+                            action: "accept",
+                          });
+                        }}>
+                        Accept Application
+                      </Button>
+                    </>
+                  )}
+                </ModalFooter>
+              </>
+            )}
           </ModalContent>
         </Modal>
       )}
