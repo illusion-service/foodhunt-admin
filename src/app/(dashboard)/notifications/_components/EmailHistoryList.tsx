@@ -5,7 +5,6 @@ import {
   Mail,
   CheckCircle2,
   Clock,
-  AlertCircle,
   XCircle,
   Users,
   Store,

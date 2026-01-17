@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { Search, X, Store } from "lucide-react";
+import { Search, Store } from "lucide-react";
 import { Input, Chip, Checkbox, Spinner, Avatar } from "@heroui/react";
 import { Store as StoreType } from "@/types";
 
