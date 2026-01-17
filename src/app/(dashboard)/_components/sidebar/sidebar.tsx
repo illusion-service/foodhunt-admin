@@ -8,6 +8,7 @@ import {
   HomeIcon,
   PackageIcon,
   SettingsIcon,
+  ShoppingBag,
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -33,6 +34,11 @@ export const Sidebar = () => {
       name: "Users",
       icon: ChefHatIcon,
       href: "/users",
+    },
+    {
+      name: "Orders",
+      icon: ShoppingBag,
+      href: "/orders",
     },
     {
       name: "Notifications",
