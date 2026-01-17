@@ -59,3 +59,50 @@ export interface NotificationStats {
   activeUsers: number;
   recentActivity: number;
 }
+
+// Email Notification Types
+export type EmailTargetType = "ALL_STORES" | "ALL_USERS" | "SPECIFIC_STORES" | "SPECIFIC_USERS";
+export type EmailStatus = "PENDING" | "SENDING" | "COMPLETED" | "FAILED";
+
+export interface EmailPayload {
+  subject: string;
+  body: string;
+  targetType: EmailTargetType;
+  targetStoreIds?: string[];
+  targetUserIds?: string[];
+}
+
+export interface EmailHistory {
+  id: string;
+  subject: string;
+  body: string;
+  target_type: EmailTargetType;
+  target_count: number;
+  sent_count: number;
+  failed_count: number;
+  status: EmailStatus;
+  sent_by: string | null;
+  created_at: string;
+  sent_at: string | null;
+  sender?: {
+    first_name: string;
+    last_name: string;
+    email: string;
+  };
+}
+
+export interface EmailStats {
+  totalSent: number;
+  successRate: number;
+  recentActivity: number;
+}
+
+export interface Store {
+  id: string;
+  name: string;
+  email: string;
+  phone_number?: string;
+  logo_url?: string;
+  is_active?: boolean;
+  created_at: string;
+}

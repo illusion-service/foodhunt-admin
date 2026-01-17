@@ -8,40 +8,69 @@ import {
   Users,
   TrendingUp,
   CheckCircle2,
+  Mail,
+  Smartphone,
 } from "lucide-react";
-import { Skeleton } from "@heroui/react";
+import { Skeleton, Tabs, Tab } from "@heroui/react";
 import { toast } from "sonner";
-import { NotificationStats } from "@/types";
+import { NotificationStats, EmailStats } from "@/types";
 import { SendNotificationForm } from "./_components/SendNotificationForm";
 import { NotificationHistoryList } from "./_components/NotificationHistoryList";
+import { SendEmailForm } from "./_components/SendEmailForm";
+import { EmailHistoryList } from "./_components/EmailHistoryList";
 
 export default function NotificationsPage() {
-  const [activeTab, setActiveTab] = useState<"send" | "history">("send");
-  const [stats, setStats] = useState<NotificationStats>({
+  const [mainTab, setMainTab] = useState<"push" | "email">("push");
+  const [subTab, setSubTab] = useState<"send" | "history">("send");
+  const [pushStats, setPushStats] = useState<NotificationStats>({
     totalSent: 0,
     successRate: 0,
     activeUsers: 0,
+    recentActivity: 0,
+  });
+  const [emailStats, setEmailStats] = useState<EmailStats>({
+    totalSent: 0,
+    successRate: 0,
     recentActivity: 0,
   });
   const [loadingStats, setLoadingStats] = useState(true);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
 
   useEffect(() => {
-    fetchStats();
-  }, [refreshTrigger]);
+    if (mainTab === "push") {
+      fetchPushStats();
+    } else {
+      fetchEmailStats();
+    }
+  }, [refreshTrigger, mainTab]);
 
-  const fetchStats = async () => {
+  const fetchPushStats = async () => {
     setLoadingStats(true);
     try {
       const res = await fetch("/api/admin/notifications/stats");
       const data = await res.json();
       if (res.ok) {
-        setStats(data);
+        setPushStats(data);
       } else {
-        toast.error("Failed to load stats");
+        toast.error("Failed to load push stats");
       }
     } catch {
-      toast.error("Error loading stats");
+      toast.error("Error loading push stats");
+    } finally {
+      setLoadingStats(false);
+    }
+  };
+
+  const fetchEmailStats = async () => {
+    setLoadingStats(true);
+    try {
+      const res = await fetch("/api/admin/email/stats");
+      const data = await res.json();
+      if (res.ok) {
+        setEmailStats(data);
+      }
+    } catch {
+      // Email stats endpoint may not exist yet, silently fail
     } finally {
       setLoadingStats(false);
     }
@@ -49,7 +78,7 @@ export default function NotificationsPage() {
 
   const handleNotificationSent = () => {
     setRefreshTrigger((prev) => prev + 1);
-    setActiveTab("history");
+    setSubTab("history");
   };
 
   return (
@@ -61,63 +90,126 @@ export default function NotificationsPage() {
             <div className="bg-gradient-to-br from-primary to-orange-600 p-3 rounded-2xl shadow-lg">
               <Bell className="text-white" size={28} />
             </div>
-            Push Notifications
+            Notifications
           </h1>
           <p className="text-subtitle-text mt-2">
-            Send customized notifications to your users
+            Send push notifications and emails to your users and stores
           </p>
         </div>
       </div>
 
-      {/* Stats Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatsCard
-          title="Total Sent"
-          value={stats.totalSent}
-          icon={Send}
-          color="bg-gradient-to-br from-blue-500 to-blue-600"
-          loading={loadingStats}
+      {/* Main Tab Navigation (Push / Email) */}
+      <Tabs
+        selectedKey={mainTab}
+        onSelectionChange={(key) => {
+          setMainTab(key as "push" | "email");
+          setSubTab("send");
+        }}
+        color="primary"
+        variant="solid"
+        classNames={{
+          tabList:
+            "bg-white rounded-2xl shadow-sm border border-gray-border p-1.5 gap-1",
+          cursor: "bg-primary rounded-xl shadow-md",
+          tab: "px-6 py-3 rounded-xl font-medium",
+          tabContent: "group-data-[selected=true]:text-white",
+        }}>
+        <Tab
+          key="push"
+          title={
+            <div className="flex items-center gap-2">
+              <Smartphone size={18} />
+              Push Notifications
+            </div>
+          }
         />
-        <StatsCard
-          title="Success Rate"
-          value={`${stats.successRate}%`}
-          icon={CheckCircle2}
-          color="bg-gradient-to-br from-green-500 to-green-600"
-          loading={loadingStats}
+        <Tab
+          key="email"
+          title={
+            <div className="flex items-center gap-2">
+              <Mail size={18} />
+              Email Notifications
+            </div>
+          }
         />
-        <StatsCard
-          title="Active Users"
-          value={stats.activeUsers}
-          icon={Users}
-          color="bg-gradient-to-br from-purple-500 to-purple-600"
-          loading={loadingStats}
-        />
-        <StatsCard
-          title="Recent Activity"
-          value={stats.recentActivity}
-          subtitle="Last 7 days"
-          icon={TrendingUp}
-          color="bg-gradient-to-br from-orange-500 to-orange-600"
-          loading={loadingStats}
-        />
-      </div>
+      </Tabs>
 
-      {/* Tab Navigation */}
+      {/* Stats Cards */}
+      {mainTab === "push" ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <StatsCard
+            title="Total Sent"
+            value={pushStats.totalSent}
+            icon={Send}
+            color="bg-gradient-to-br from-blue-500 to-blue-600"
+            loading={loadingStats}
+          />
+          <StatsCard
+            title="Success Rate"
+            value={`${pushStats.successRate}%`}
+            icon={CheckCircle2}
+            color="bg-gradient-to-br from-green-500 to-green-600"
+            loading={loadingStats}
+          />
+          <StatsCard
+            title="Active Users"
+            value={pushStats.activeUsers}
+            icon={Users}
+            color="bg-gradient-to-br from-purple-500 to-purple-600"
+            loading={loadingStats}
+          />
+          <StatsCard
+            title="Recent Activity"
+            value={pushStats.recentActivity}
+            subtitle="Last 7 days"
+            icon={TrendingUp}
+            color="bg-gradient-to-br from-orange-500 to-orange-600"
+            loading={loadingStats}
+          />
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <StatsCard
+            title="Emails Sent"
+            value={emailStats.totalSent}
+            icon={Mail}
+            color="bg-gradient-to-br from-blue-500 to-blue-600"
+            loading={loadingStats}
+          />
+          <StatsCard
+            title="Success Rate"
+            value={`${emailStats.successRate}%`}
+            icon={CheckCircle2}
+            color="bg-gradient-to-br from-green-500 to-green-600"
+            loading={loadingStats}
+          />
+          <StatsCard
+            title="Recent Activity"
+            value={emailStats.recentActivity}
+            subtitle="Last 7 days"
+            icon={TrendingUp}
+            color="bg-gradient-to-br from-orange-500 to-orange-600"
+            loading={loadingStats}
+          />
+        </div>
+      )}
+
+      {/* Sub Tab Navigation (Send / History) */}
       <div className="bg-white rounded-2xl shadow-sm border border-gray-border p-1.5 inline-flex gap-1">
         <button
-          onClick={() => setActiveTab("send")}
+          onClick={() => setSubTab("send")}
           className={`px-6 py-3 rounded-xl font-medium transition-all duration-300 flex items-center gap-2 ${
-            activeTab === "send"
+            subTab === "send"
               ? "bg-primary text-white shadow-md"
               : "text-label-text hover:bg-accent-light"
           }`}>
           <Send size={18} />
-          Send Notification
+          Send {mainTab === "push" ? "Notification" : "Email"}
         </button>
         <button
-          onClick={() => setActiveTab("history")}
+          onClick={() => setSubTab("history")}
           className={`px-6 py-3 rounded-xl font-medium transition-all duration-300 flex items-center gap-2 ${
-            activeTab === "history"
+            subTab === "history"
               ? "bg-primary text-white shadow-md"
               : "text-label-text hover:bg-accent-light"
           }`}>
@@ -128,10 +220,16 @@ export default function NotificationsPage() {
 
       {/* Content Area */}
       <div className="bg-white rounded-2xl shadow-sm border border-gray-border p-6">
-        {activeTab === "send" ? (
-          <SendNotificationForm onSuccess={handleNotificationSent} />
+        {mainTab === "push" ? (
+          subTab === "send" ? (
+            <SendNotificationForm onSuccess={handleNotificationSent} />
+          ) : (
+            <NotificationHistoryList refreshTrigger={refreshTrigger} />
+          )
+        ) : subTab === "send" ? (
+          <SendEmailForm onSuccess={handleNotificationSent} />
         ) : (
-          <NotificationHistoryList refreshTrigger={refreshTrigger} />
+          <EmailHistoryList refreshTrigger={refreshTrigger} />
         )}
       </div>
     </div>
