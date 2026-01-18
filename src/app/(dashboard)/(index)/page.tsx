@@ -1,10 +1,11 @@
 "use client";
 
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
   Users,
-  Shield,
   Store,
   FileText,
   Clock,
@@ -13,9 +14,22 @@ import {
   ShoppingCart,
   UtensilsCrossed,
   LayoutDashboard,
+  ArrowRight,
 } from "lucide-react";
 import Link from "next/link";
-import { Button, Skeleton, Card, CardBody } from "@heroui/react";
+import {
+  Button,
+  Skeleton,
+  Card,
+  CardBody,
+  Table,
+  TableHeader,
+  TableColumn,
+  TableBody,
+  TableRow,
+  TableCell,
+  User as HeroUser,
+} from "@heroui/react";
 import {
   BarChart,
   Bar,
@@ -29,6 +43,7 @@ import {
   Legend,
   ResponsiveContainer,
 } from "recharts";
+import { motion } from "framer-motion";
 
 interface DashboardStats {
   total_users: number;
@@ -69,50 +84,38 @@ const COLORS = {
 
 export default function AdminDashboardPage() {
   const [stats, setStats] = useState<DashboardStats | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [recentUsers, setRecentUsers] = useState<User[]>([]);
   const [recentRestaurants, setRecentRestaurants] = useState<Restaurant[]>([]);
 
   useEffect(() => {
-    const fetchStats = async () => {
+    const fetchData = async () => {
       setLoading(true);
       try {
-        const res = await fetch("/api/admin/dashboard-stats");
-        const data = await res.json();
-        if (res.ok) {
-          setStats(data);
-        } else {
-          toast.error(data.error || "Failed to fetch stats");
-        }
+        const [statsRes, usersRes, storesRes] = await Promise.all([
+          fetch("/api/admin/dashboard-stats"),
+          fetch("/api/admin/recent-users"),
+          fetch("/api/admin/recent-restaurants"),
+        ]);
+
+        const statsData = await statsRes.json();
+        const usersData = await usersRes.json();
+        const storesData = await storesRes.json();
+
+        if (statsRes.ok) setStats(statsData);
+        else toast.error(statsData.error || "Failed to fetch stats");
+
+        if (usersRes.ok) setRecentUsers(usersData);
+        if (storesRes.ok) setRecentRestaurants(storesData);
       } catch (err) {
-        console.error("Error fetching dashboard stats:", err);
-        toast.error("Server error");
+        console.error("Error loading dashboard data:", err);
+        toast.error("Error loading dashboard data");
       } finally {
         setLoading(false);
       }
     };
 
-    const fetchRecentData = async () => {
-      try {
-        const [usersRes, storesRes] = await Promise.all([
-          fetch("/api/admin/recent-users"),
-          fetch("/api/admin/recent-restaurants"),
-        ]);
-        const users = await usersRes.json();
-        const stores = await storesRes.json();
-
-        if (usersRes.ok) setRecentUsers(users);
-        else toast.error("Failed to load recent users");
-
-        if (storesRes.ok) setRecentRestaurants(stores);
-        else toast.error("Failed to load recent restaurants");
-      } catch {
-        toast.error("Error loading recent data");
-      }
-    };
-
-    fetchStats();
-    fetchRecentData();
+    fetchData();
   }, []);
 
   const statsConfig = [
@@ -120,68 +123,67 @@ export default function AdminDashboardPage() {
       label: "Total Users",
       value: stats?.total_users,
       icon: Users,
-      color: "bg-gradient-to-br from-blue-500 to-blue-600",
+      color: "from-blue-500 to-blue-600",
       href: "/users",
     },
-    {
-      label: "Admins",
-      value: stats?.total_admins,
-      icon: Shield,
-      color: "bg-gradient-to-br from-purple-500 to-purple-600",
-      href: "/users",
-    },
+    // {
+    //   label: "Admins",
+    //   value: stats?.total_admins,
+    //   icon: Shield,
+    //   color: "from-purple-500 to-purple-600",
+    //   href: "/users",
+    // },
     {
       label: "Restaurants",
       value: stats?.total_restaurants,
       icon: Store,
-      color: "bg-gradient-to-br from-orange-500 to-orange-600",
+      color: "from-orange-500 to-orange-600",
       href: "/stores",
     },
     {
       label: "Total Applications",
       value: stats?.total_applications,
       icon: FileText,
-      color: "bg-gradient-to-br from-teal-500 to-teal-600",
+      color: "from-teal-500 to-teal-600",
       href: "/applications",
     },
     {
-      label: "Pending Applications",
+      label: "Pending",
       value: stats?.pending_applications,
       icon: Clock,
-      color: "bg-gradient-to-br from-yellow-500 to-yellow-600",
+      color: "from-yellow-500 to-yellow-600",
       href: "/applications",
     },
     {
       label: "Accepted",
       value: stats?.accepted_applications,
       icon: CheckCircle2,
-      color: "bg-gradient-to-br from-green-500 to-green-600",
+      color: "from-green-500 to-green-600",
       href: "/applications",
     },
     {
       label: "Rejected",
       value: stats?.rejected_applications,
       icon: XCircle,
-      color: "bg-gradient-to-br from-red-500 to-red-600",
+      color: "from-red-500 to-red-600",
       href: "/applications",
     },
     {
       label: "Total Orders",
       value: stats?.total_orders,
       icon: ShoppingCart,
-      color: "bg-gradient-to-br from-indigo-500 to-indigo-600",
-      href: "#",
+      color: "from-indigo-500 to-indigo-600",
+      href: "/orders",
     },
     {
       label: "Menu Items",
       value: stats?.total_menu_items,
       icon: UtensilsCrossed,
-      color: "bg-gradient-to-br from-pink-500 to-pink-600",
-      href: "#",
+      color: "from-pink-500 to-pink-600",
+      href: "/stores",
     },
   ];
 
-  // Prepare data for charts
   const applicationData = stats
     ? [
         {
@@ -214,221 +216,276 @@ export default function AdminDashboardPage() {
       ]
     : [];
 
+  const CustomTooltip = ({
+    active,
+    payload,
+    label,
+  }: {
+    active?: boolean;
+    payload?: any[];
+    label?: string;
+  }) => {
+    if (active && payload && payload.length) {
+      return (
+        <div className="bg-white p-4 rounded-xl shadow-lg border border-gray-100">
+          <p className="font-semibold text-gray-800 mb-1">{label}</p>
+          <p className="text-sm" style={{ color: payload[0].fill }}>
+            {`${payload[0].name}: ${payload[0].value}`}
+          </p>
+        </div>
+      );
+    }
+    return null;
+  };
+
+  const containerVariants = {
+    hidden: { opacity: 0 },
+    show: {
+      opacity: 1,
+      transition: {
+        staggerChildren: 0.1,
+      },
+    },
+  };
+
+  const itemVariants = {
+    hidden: { y: 20, opacity: 0 },
+    show: { y: 0, opacity: 1 },
+  };
+
   return (
-    <div className="min-h-screen space-y-8">
+    <div className="min-h-screen space-y-8 pb-8">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <motion.div
+        initial={{ opacity: 0, y: -20 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-body-text flex items-center gap-3">
-            <div className="bg-gradient-to-br from-primary to-orange-600 p-3 rounded-2xl shadow-lg">
+          <h1 className="text-3xl font-bold text-gray-900 flex items-center gap-3">
+            <div className="bg-gradient-to-br from-primary to-orange-600 p-3 rounded-2xl shadow-lg shadow-primary/20">
               <LayoutDashboard className="text-white" size={28} />
             </div>
             Admin Dashboard
           </h1>
-          <p className="text-subtitle-text mt-2">
+          <p className="text-gray-500 mt-2 ml-16">
             Overview of your platform&apos;s performance and statistics
           </p>
         </div>
-      </div>
+      </motion.div>
 
       {/* Stats Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <motion.div
+        variants={containerVariants}
+        initial="hidden"
+        animate="show"
+        className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-5">
         {statsConfig.map((stat) => (
-          <StatsCard
-            key={stat.label}
-            label={stat.label}
-            value={stat.value ?? 0}
-            icon={stat.icon}
-            color={stat.color}
-            loading={loading}
-            href={stat.href}
-          />
+          <motion.div key={stat.label} variants={itemVariants}>
+            <StatsCard
+              label={stat.label}
+              value={stat.value ?? 0}
+              icon={stat.icon}
+              color={stat.color}
+              loading={loading}
+              href={stat.href}
+            />
+          </motion.div>
         ))}
-      </div>
+      </motion.div>
 
       {/* Charts Section */}
       {!loading && stats && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.4 }}
+          className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Applications Pie Chart */}
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-border p-6">
-            <h3 className="text-lg font-semibold text-body-text mb-4 flex items-center gap-2">
-              <FileText size={20} className="text-primary" />
-              Applications Overview
-            </h3>
-            <ResponsiveContainer width="100%" height={300}>
-              <PieChart>
-                <Pie
-                  data={applicationData}
-                  cx="50%"
-                  cy="50%"
-                  labelLine={false}
-                  label={({ name, percent }) =>
-                    `${name} ${((percent || 0) * 100).toFixed(0)}%`
-                  }
-                  outerRadius={100}
-                  fill="#8884d8"
-                  dataKey="value">
-                  {applicationData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={entry.color} />
-                  ))}
-                </Pie>
-                <Tooltip />
-                <Legend />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
+          <Card className="border-none shadow-sm bg-white/50 backdrop-blur-md">
+            <CardBody className="p-6">
+              <h3 className="text-lg font-semibold text-gray-800 mb-6 flex items-center gap-2">
+                <div className="p-2 bg-blue-50 rounded-lg">
+                  <FileText size={20} className="text-blue-500" />
+                </div>
+                Applications Overview
+              </h3>
+              <div className="h-[300px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={applicationData}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={60}
+                      outerRadius={100}
+                      paddingAngle={5}
+                      dataKey="value">
+                      {applicationData.map((entry, index) => (
+                        <Cell
+                          key={`cell-${index}`}
+                          fill={entry.color}
+                          strokeWidth={0}
+                        />
+                      ))}
+                    </Pie>
+                    <Tooltip content={<CustomTooltip />} />
+                    <Legend
+                      verticalAlign="bottom"
+                      height={36}
+                      iconType="circle"
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+            </CardBody>
+          </Card>
 
           {/* Platform Bar Chart */}
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-border p-6">
-            <h3 className="text-lg font-semibold text-body-text mb-4 flex items-center gap-2">
-              <Users size={20} className="text-primary" />
-              Platform Overview
-            </h3>
-            <ResponsiveContainer width="100%" height={300}>
-              <BarChart data={platformData}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="name" />
-                <YAxis />
-                <Tooltip />
-                <Legend />
-                <Bar dataKey="count" fill="#8884d8" radius={[8, 8, 0, 0]}>
-                  {platformData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={entry.fill} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
+          <Card className="border-none shadow-sm bg-white/50 backdrop-blur-md">
+            <CardBody className="p-6">
+              <h3 className="text-lg font-semibold text-gray-800 mb-6 flex items-center gap-2">
+                <div className="p-2 bg-purple-50 rounded-lg">
+                  <Users size={20} className="text-purple-500" />
+                </div>
+                Platform Overview
+              </h3>
+              <div className="h-[300px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={platformData} barSize={40}>
+                    <CartesianGrid
+                      strokeDasharray="3 3"
+                      vertical={false}
+                      opacity={0.3}
+                    />
+                    <XAxis
+                      dataKey="name"
+                      axisLine={false}
+                      tickLine={false}
+                      tick={{ fill: "#6b7280", fontSize: 12 }}
+                      dy={10}
+                    />
+                    <YAxis
+                      axisLine={false}
+                      tickLine={false}
+                      tick={{ fill: "#6b7280", fontSize: 12 }}
+                    />
+                    <Tooltip
+                      cursor={{ fill: "transparent" }}
+                      content={<CustomTooltip />}
+                    />
+                    <Bar dataKey="count" radius={[8, 8, 8, 8]}>
+                      {platformData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={entry.fill} />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </CardBody>
+          </Card>
+        </motion.div>
       )}
 
-      {/* Recent Users */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h3 className="text-xl font-semibold text-body-text">Recent Users</h3>
+      {/* Recent Users Table */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.6 }}
+        className="space-y-4">
+        <div className="flex items-center justify-between px-1">
+          <h3 className="text-xl font-bold text-gray-800">Recent Users</h3>
           <Button
             as={Link}
             href="/users"
             color="primary"
-            variant="flat"
-            size="sm">
+            variant="light"
+            endContent={<ArrowRight size={16} />}
+            className="font-medium">
             View All
           </Button>
         </div>
-        <Card>
-          <CardBody className="p-0">
-            <div className="overflow-x-auto">
-              <table className="min-w-full">
-                <thead>
-                  <tr className="bg-gray-bg border-b border-gray-border">
-                    <th className="px-6 py-4 text-left text-sm font-semibold text-body-text">
-                      Name
-                    </th>
-                    <th className="px-6 py-4 text-left text-sm font-semibold text-body-text">
-                      Email
-                    </th>
-                    <th className="px-6 py-4 text-left text-sm font-semibold text-body-text">
-                      Joined
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-border">
-                  {recentUsers.length > 0 ? (
-                    recentUsers.map((user) => (
-                      <tr
-                        key={user.id}
-                        className="hover:bg-gray-bg/50 transition-colors">
-                        <td className="px-6 py-4 text-sm text-body-text">
-                          {user.first_name} {user.last_name}
-                        </td>
-                        <td className="px-6 py-4 text-sm text-subtitle-text">
-                          {user.email}
-                        </td>
-                        <td className="px-6 py-4 text-sm text-subtitle-text">
-                          {new Date(user.created_at).toLocaleDateString()}
-                        </td>
-                      </tr>
-                    ))
-                  ) : (
-                    <tr>
-                      <td
-                        colSpan={3}
-                        className="px-6 py-12 text-center text-subtitle-text">
-                        No recent users
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </CardBody>
+        <Card className="border-none shadow-sm">
+          <Table aria-label="Recent users table" removeWrapper>
+            <TableHeader>
+              <TableColumn>USER</TableColumn>
+              <TableColumn>EMAIL</TableColumn>
+              <TableColumn>JOINED</TableColumn>
+            </TableHeader>
+            <TableBody emptyContent="No recent users found">
+              {recentUsers.map((user) => (
+                <TableRow key={user.id} className="hover:bg-gray-50/50">
+                  <TableCell>
+                    <HeroUser
+                      name={`${user.first_name} ${user.last_name}`}
+                      description={user.email}
+                      avatarProps={{
+                        src: `https://ui-avatars.com/api/?name=${user.first_name}+${user.last_name}&background=random`,
+                      }}
+                    />
+                  </TableCell>
+                  <TableCell className="text-gray-500">{user.email}</TableCell>
+                  <TableCell className="text-gray-500">
+                    {new Date(user.created_at).toLocaleDateString(undefined, {
+                      year: "numeric",
+                      month: "short",
+                      day: "numeric",
+                    })}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </Card>
-      </div>
+      </motion.div>
 
-      {/* Recent Restaurants */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h3 className="text-xl font-semibold text-body-text">
+      {/* Recent Restaurants Table */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.8 }}
+        className="space-y-4">
+        <div className="flex items-center justify-between px-1">
+          <h3 className="text-xl font-bold text-gray-800">
             Recent Restaurants
           </h3>
           <Button
             as={Link}
             href="/stores"
             color="primary"
-            variant="flat"
-            size="sm">
+            variant="light"
+            endContent={<ArrowRight size={16} />}
+            className="font-medium">
             View All
           </Button>
         </div>
-        <Card>
-          <CardBody className="p-0">
-            <div className="overflow-x-auto">
-              <table className="min-w-full">
-                <thead>
-                  <tr className="bg-gray-bg border-b border-gray-border">
-                    <th className="px-6 py-4 text-left text-sm font-semibold text-body-text">
-                      Name
-                    </th>
-                    <th className="px-6 py-4 text-left text-sm font-semibold text-body-text">
-                      Location
-                    </th>
-                    <th className="px-6 py-4 text-left text-sm font-semibold text-body-text">
-                      Owner
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-border">
-                  {recentRestaurants.length > 0 ? (
-                    recentRestaurants.map((r) => (
-                      <tr
-                        key={r.id}
-                        className="hover:bg-gray-bg/50 transition-colors">
-                        <td className="px-6 py-4 text-sm text-body-text">
-                          {r.name}
-                        </td>
-                        <td className="px-6 py-4 text-sm text-subtitle-text">
-                          {r.city}, {r.country}
-                        </td>
-                        <td className="px-6 py-4 text-sm text-subtitle-text">
-                          {r.owner_email}
-                        </td>
-                      </tr>
-                    ))
-                  ) : (
-                    <tr>
-                      <td
-                        colSpan={3}
-                        className="px-6 py-12 text-center text-subtitle-text">
-                        No recent restaurants
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </CardBody>
+        <Card className="border-none shadow-sm">
+          <Table aria-label="Recent restaurants table" removeWrapper>
+            <TableHeader>
+              <TableColumn>RESTAURANT</TableColumn>
+              <TableColumn>LOCATION</TableColumn>
+              <TableColumn>OWNER</TableColumn>
+            </TableHeader>
+            <TableBody emptyContent="No recent restaurants found">
+              {recentRestaurants.map((r) => (
+                <TableRow key={r.id} className="hover:bg-gray-50/50">
+                  <TableCell>
+                    <div className="font-semibold text-gray-800">{r.name}</div>
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex items-center gap-2 text-gray-500">
+                      <div className="w-1.5 h-1.5 rounded-full bg-gray-300"></div>
+                      {r.city}, {r.country}
+                    </div>
+                  </TableCell>
+                  <TableCell className="text-gray-500">
+                    {r.owner_email}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </Card>
-      </div>
+      </motion.div>
     </div>
   );
 }
@@ -451,19 +508,35 @@ function StatsCard({
   href,
 }: StatsCardProps) {
   const content = (
-    <div className="bg-white rounded-2xl shadow-sm border border-gray-border p-5 hover:shadow-md transition-all duration-300 group cursor-pointer">
-      <div className="flex items-start justify-between mb-3">
+    <div className="relative overflow-hidden bg-white rounded-2xl p-6 shadow-sm border border-gray-100/50 hover:shadow-lg hover:border-primary/20 transition-all duration-300 group">
+      <div
+        className={`absolute top-0 right-0 w-24 h-24 bg-gradient-to-br ${color} opacity-10 rounded-bl-[100px] -mr-4 -mt-4 transition-transform group-hover:scale-110`}
+      />
+
+      <div className="flex items-start justify-between mb-4 relative z-10">
         <div
-          className={`${color} p-3 rounded-xl shadow-lg group-hover:scale-110 transition-transform duration-300`}>
-          <Icon className="text-white" size={24} />
+          className={`bg-gradient-to-br ${color} p-3 rounded-xl shadow-md group-hover:scale-110 transition-transform duration-300 ring-4 ring-white`}>
+          <Icon className="text-white" size={22} />
         </div>
+        {href !== "#" && (
+          <div className="bg-gray-50 p-1.5 rounded-full opacity-0 group-hover:opacity-100 transition-opacity -mr-2 -mt-2">
+            <ArrowRight size={14} className="text-gray-400" />
+          </div>
+        )}
       </div>
-      <div>
-        <p className="text-subtitle-text text-sm font-medium mb-1">{label}</p>
+
+      <div className="relative z-10">
+        <p className="text-gray-500 text-sm font-medium mb-1 tracking-wide">
+          {label}
+        </p>
         {loading ? (
-          <Skeleton className="h-9 w-16 rounded-lg" />
+          <Skeleton className="h-9 w-24 rounded-lg" />
         ) : (
-          <p className="text-3xl font-bold text-body-text">{value}</p>
+          <div className="flex items-baseline gap-2">
+            <h4 className="text-3xl font-extrabold text-gray-900 tracking-tight">
+              {value.toLocaleString()}
+            </h4>
+          </div>
         )}
       </div>
     </div>
@@ -473,5 +546,9 @@ function StatsCard({
     return content;
   }
 
-  return <Link href={href}>{content}</Link>;
+  return (
+    <Link href={href} className="block h-full">
+      {content}
+    </Link>
+  );
 }
