@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  BarChart2Icon,
   Bell,
   ChefHatIcon,
   CircleDollarSign,
@@ -49,6 +50,11 @@ export const Sidebar = () => {
       name: "Applications",
       icon: PackageIcon,
       href: "/applications",
+    },
+    {
+      name: "Transactions",
+      icon: BarChart2Icon,
+      href: "/transactions",
     },
     {
       name: "Payouts",

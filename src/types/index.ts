@@ -106,3 +106,50 @@ export interface Store {
   is_active?: boolean;
   created_at: string;
 }
+
+export type TransactionType = 'credit' | 'debit';
+export type TransactionStatus = 'pending' | 'success' | 'failed';
+
+export interface Transaction {
+  id: string;
+  user_id: string | null;
+  amount: number;
+  currency: string;
+  balance_after: number | null;
+  type: TransactionType;
+  status: TransactionStatus;
+  reference: string | null;
+  description: string | null;
+  metadata: Record<string, unknown> | null;
+  created_at: string;
+  restaurant_id: string | null;
+  restaurants?: {
+    name: string;
+  } | null;
+  users?: {
+    first_name: string;
+    last_name: string;
+    email: string;
+  } | null;
+}
+
+export type PayoutMethod = 'wallet_transfer' | 'bank_transfer';
+
+export interface Payout {
+  id: string;
+  source_transaction_id: string | null;
+  amount: number;
+  fee_deducted: number;
+  currency: string;
+  status: TransactionStatus;
+  method: PayoutMethod;
+  external_reference: string | null;
+  created_at: string;
+  restaurant_id: string | null;
+  failure_reason: string | null;
+  retry_count: number;
+  order_id: string | null;
+  restaurants?: {
+    name: string;
+  } | null;
+}

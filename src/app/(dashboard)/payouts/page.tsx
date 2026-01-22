@@ -1,276 +1,296 @@
 "use client";
 
-import { Banknote, Calendar } from 'lucide-react';
-import { useEffect, useState } from 'react';
-
+import { useEffect, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+import { Payout } from "@/types";
+import { toast } from "sonner";
 import {
-    Alert, Button, Card, CardContent, Chip, CircularProgress, Paper, Table, TableBody, TableCell,
-    TableContainer, TableHead, TablePagination, TableRow, Typography
-} from '@mui/material';
+  Table,
+  TableHeader,
+  TableBody,
+  TableColumn,
+  TableRow,
+  TableCell,
+  Pagination,
+  Spinner,
+  Chip,
+  Button,
+  Card,
+  CardBody,
+  ChipProps,
+} from "@heroui/react";
+import { Banknote, Calendar, RotateCw } from "lucide-react";
 
-interface ISettlement {
-  id: number;
-  domain: string;
-  status: "success" | "pending";
-  currency: string;
-  integration: number;
-  total_amount: number;
-  effective_amount: number;
-  total_fees: number;
-  total_processed: number;
-  deductions: null | string | number;
-  settlement_date: string;
-  settled_by: null | string;
-  createdAt: string;
-  updatedAt: string;
-}
+const columns = [
+  { name: "ID", uid: "id" },
+  { name: "RESTAURANT", uid: "restaurant" },
+  { name: "AMOUNT", uid: "amount" },
+  { name: "STATUS", uid: "status" },
+  { name: "METHOD", uid: "method" },
+  { name: "FAILURE REASON", uid: "failure_reason" },
+  { name: "CREATED AT", uid: "created_at" },
+  { name: "ACTIONS", uid: "actions" },
+];
 
-interface IApiResponse {
-  status: boolean;
-  message: string;
-  data: ISettlement[];
-  meta: {
-    total: number;
-    skipped: number;
-    perPage: number;
-    page: number;
-    pageCount: number;
-  };
-}
+const statusColorMap: Record<string, ChipProps["color"]> = {
+  success: "success",
+  pending: "warning",
+  failed: "danger",
+};
 
-type TFetchStatus = "idle" | "loading" | "success" | "error";
+export default function AdminPayoutPage() {
+  const [payouts, setPayouts] = useState<Payout[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(0);
+  const limit = 10;
 
-const AdminPayoutPage: React.FC = () => {
-  const [settlements, setSettlements] = useState<ISettlement[]>([]);
-  const [fetchStatus, setFetchStatus] = useState<TFetchStatus>("idle");
-  const [errorMessage, setErrorMessage] = useState<string>("");
-  const [page, setPage] = useState<number>(0);
-  const [rowsPerPage, setRowsPerPage] = useState<number>(10);
-  const [totalItems, setTotalItems] = useState<number>(0);
+  const supabase = createClient();
 
-  const fetchSettlements = async (pageNum: number, perPage: number) => {
-    setFetchStatus("loading");
+  const fetchPayouts = async (pageNumber: number) => {
+    setLoading(true);
+    const from = (pageNumber - 1) * limit;
+    const to = from + limit - 1;
+
     try {
-      const response = await fetch(
-        `/api/paystack/settlements?page=${pageNum + 1}&per_page=${perPage}`
-      );
-      const data: IApiResponse = await response.json();
+      const { data, count, error } = await supabase
+        .from("payouts")
+        .select(
+          `
+          *,
+          restaurants (
+            name
+          )
+        `,
+          { count: "exact" },
+        )
+        .order("created_at", { ascending: false })
+        .range(from, to);
 
-      if (!data.status) {
-        throw new Error(data.message || "Failed to fetch settlements");
+      if (error) throw error;
+
+      setPayouts((data as Payout[]) || []);
+      if (count) {
+        setTotalPages(Math.ceil(count / limit));
       }
-
-      setSettlements(data.data);
-      setTotalItems(data.meta.total);
-      setFetchStatus("success");
-    } catch (error: unknown) {
-      console.error("Error fetching settlements:", error);
-      setErrorMessage(
-        (error as Error).message || "Failed to fetch settlements"
-      );
-      setFetchStatus("error");
+    } catch (error) {
+      console.error("Error fetching payouts:", error);
+      toast.error("Failed to fetch payouts");
+    } finally {
+      setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchSettlements(page, rowsPerPage);
-  }, [page, rowsPerPage]);
+    fetchPayouts(page);
+  }, [page]);
 
-  const handleChangePage = (_event: unknown, newPage: number) => {
-    setPage(newPage);
+  const handleRetry = async (payoutId: string, currentRetryCount: number) => {
+    try {
+      const { error } = await supabase
+        .from("payouts")
+        .update({
+          status: "pending",
+          retry_count: currentRetryCount + 1,
+          failure_reason: null,
+        })
+        .eq("id", payoutId);
+
+      if (error) throw error;
+
+      toast.success("Payout retry initiated");
+      fetchPayouts(page); // Refresh data
+    } catch (error) {
+      console.error("Error retrying payout:", error);
+      toast.error("Failed to retry payout");
+    }
   };
 
-  const handleChangeRowsPerPage = (
-    event: React.ChangeEvent<HTMLInputElement>
-  ) => {
-    setRowsPerPage(parseInt(event.target.value, 10));
-    setPage(0);
-  };
+  const totalPending = payouts.filter((p) => p.status === "pending").length;
+  const totalPendingAmount = payouts
+    .filter((p) => p.status === "pending")
+    .reduce((sum, p) => sum + p.amount, 0);
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "success":
-        return "success";
-      case "pending":
-        return "warning";
+  const renderCell = (payout: Payout, columnKey: React.Key) => {
+    const cellValue = payout[columnKey as keyof Payout];
+
+    switch (columnKey) {
+      case "restaurant":
+        return (
+          <p className="text-bold text-sm capitalize">
+            {payout.restaurants?.name || "Unknown"}
+          </p>
+        );
+      case "amount":
+        return (
+          <div className="flex flex-col">
+            <p className="text-bold text-sm capitalize">
+              {new Intl.NumberFormat("en-NG", {
+                style: "currency",
+                currency: payout.currency || "NGN",
+              }).format(payout.amount)}
+            </p>
+            <p className="text-tiny text-default-400">
+              Fee:{" "}
+              {new Intl.NumberFormat("en-NG", {
+                style: "currency",
+                currency: payout.currency || "NGN",
+              }).format(payout.fee_deducted || 0)}
+            </p>
+          </div>
+        );
+      case "status":
+        return (
+          <Chip
+            className="capitalize"
+            color={statusColorMap[payout.status]}
+            size="sm"
+            variant="flat">
+            {cellValue as string}
+          </Chip>
+        );
+      case "created_at":
+        return (
+          <div className="flex flex-col">
+            <p className="text-bold text-sm capitalize">
+              {new Date(payout.created_at).toLocaleDateString()}
+            </p>
+            <p className="text-tiny text-default-400">
+              {new Date(payout.created_at).toLocaleTimeString()}
+            </p>
+          </div>
+        );
+      case "id":
+        return (
+          <p className="text-bold text-sm capitalize text-default-400">
+            {(cellValue as string).slice(0, 8)}...
+          </p>
+        );
+      case "actions":
+        return (
+          <div className="relative flex items-center justify-center gap-2">
+            {payout.status === "failed" && (
+              <Button
+                size="sm"
+                color="primary"
+                variant="flat"
+                onPress={() => handleRetry(payout.id, payout.retry_count || 0)}
+                startContent={<RotateCw size={16} />}>
+                Retry
+              </Button>
+            )}
+          </div>
+        );
       default:
-        return "default";
+        return cellValue as React.ReactNode;
     }
   };
-
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat("en-NG", {
-      style: "currency",
-      currency: "NGN",
-    }).format(amount);
-  };
-
-  const renderContent = () => {
-    if (fetchStatus === "loading") {
-      return (
-        <div className="flex justify-center items-center min-h-[400px]">
-          <CircularProgress />
-        </div>
-      );
-    }
-
-    if (fetchStatus === "error") {
-      return (
-        <Alert severity="error" className="m-4">
-          {errorMessage}
-          <Button
-            variant="outlined"
-            size="small"
-            onClick={() => fetchSettlements(page, rowsPerPage)}
-            className="ml-4">
-            Retry
-          </Button>
-        </Alert>
-      );
-    }
-
-    if (settlements.length === 0) {
-      return (
-        <div className="text-center py-8">
-          <Typography variant="body1" color="text.secondary">
-            No settlements found
-          </Typography>
-        </div>
-      );
-    }
-
-    return (
-      <>
-        <TableContainer component={Paper} elevation={0}>
-          <Table>
-            <TableHead>
-              <TableRow>
-                <TableCell>ID</TableCell>
-                <TableCell>Status</TableCell>
-                <TableCell>Amount</TableCell>
-                <TableCell>Fees</TableCell>
-                <TableCell>Processed</TableCell>
-                <TableCell>Settlement Date</TableCell>
-                <TableCell>Created At</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {settlements.map((settlement) => (
-                <TableRow key={settlement.id} hover>
-                  <TableCell>{settlement.id}</TableCell>
-                  <TableCell>
-                    <Chip
-                      label={settlement.status.toUpperCase()}
-                      color={getStatusColor(settlement.status)}
-                      size="small"
-                    />
-                  </TableCell>
-                  <TableCell>
-                    {formatCurrency(settlement.total_amount)}
-                  </TableCell>
-                  <TableCell>{formatCurrency(settlement.total_fees)}</TableCell>
-                  <TableCell>
-                    {formatCurrency(settlement.total_processed)}
-                  </TableCell>
-                  <TableCell>
-                    {new Date(settlement.settlement_date).toLocaleDateString()}
-                  </TableCell>
-                  <TableCell>
-                    {new Date(settlement.createdAt).toLocaleDateString()}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
-        <TablePagination
-          rowsPerPageOptions={[5, 10, 25]}
-          component="div"
-          count={totalItems}
-          rowsPerPage={rowsPerPage}
-          page={page}
-          onPageChange={handleChangePage}
-          onRowsPerPageChange={handleChangeRowsPerPage}
-        />
-      </>
-    );
-  };
-
-  const totalPending = settlements.filter((s) => s.status === "pending").length;
-  const totalPendingAmount = settlements
-    .filter((s) => s.status === "pending")
-    .reduce((sum, s) => sum + s.total_amount, 0);
 
   return (
     <div className="p-6 bg-gray-100 min-h-screen">
       <div className="max-w-7xl mx-auto">
-        <h1 className="text-[24px] font-bold text-gray-800 mb-2">
-          Settlement Dashboard
+        <h1 className="text-2xl font-bold text-gray-800 mb-2">
+          Payouts Dashboard
         </h1>
-        <p className="text-gray-600 mb-8">View all settlement records</p>
+        <p className="text-gray-600 mb-8">View and manage payouts</p>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-          <Card className="!shadow-none !rounded-[12px]">
-            <CardContent className="flex items-center justify-between">
+          <Card className="shadow-none rounded-xl" shadow="none">
+            <CardBody className="flex flex-row items-center justify-between p-6">
               <div>
-                <Typography variant="body2" color="text.secondary">
-                  Pending Settlements
-                </Typography>
-                <Typography variant="h6" className="font-bold">
-                  {totalPending}
-                </Typography>
+                <p className="text-small text-default-500">
+                  Pending (This Page)
+                </p>
+                <h4 className="text-xl font-bold">{totalPending}</h4>
               </div>
-              <Calendar className="text-yellow-500 text-4xl" />
-            </CardContent>
+              <Calendar className="text-yellow-500 text-3xl" />
+            </CardBody>
           </Card>
-          <Card className="!shadow-none !rounded-[12px]">
-            <CardContent className="flex items-center justify-between">
+
+          <Card className="shadow-none rounded-xl" shadow="none">
+            <CardBody className="flex flex-row items-center justify-between p-6">
               <div>
-                <Typography variant="body2" color="text.secondary">
-                  Pending Amount
-                </Typography>
-                <Typography variant="h6" className="font-bold">
-                  {formatCurrency(totalPendingAmount)}
-                </Typography>
+                <p className="text-small text-default-500">
+                  Pending Amount (This Page)
+                </p>
+                <h4 className="text-xl font-bold">
+                  {new Intl.NumberFormat("en-NG", {
+                    style: "currency",
+                    currency: "NGN",
+                  }).format(totalPendingAmount)}
+                </h4>
               </div>
-              <Banknote className="text-blue-500 text-4xl" />
-            </CardContent>
+              <Banknote className="text-blue-500 text-3xl" />
+            </CardBody>
           </Card>
-          <Card className="!shadow-none !rounded-[12px]">
-            <CardContent className="flex items-center justify-between">
+
+          <Card className="shadow-none rounded-xl" shadow="none">
+            <CardBody className="flex flex-row items-center justify-between p-6">
               <div>
-                <Typography variant="body2" color="text.secondary">
-                  Total Settlements
-                </Typography>
-                <Typography variant="h6" className="font-bold">
-                  {totalItems}
-                </Typography>
+                <p className="text-small text-default-500">Total Recordings</p>
+                <h4 className="text-xl font-bold">
+                  {totalPages > 0 ? "..." : payouts.length}
+                </h4>
               </div>
-              <Banknote className="text-green-500 text-4xl" />
-            </CardContent>
+              <Banknote className="text-green-500 text-3xl" />
+            </CardBody>
           </Card>
         </div>
 
-        <div className="bg-white p-4 rounded-[12px]">
-          <CardContent>
-            <div className="flex items-center justify-between mb-4">
-              <Typography variant="h6" className="font-semibold">
-                Settlements
-              </Typography>
-              <Button
-                variant="outlined"
-                className="!normal-case !font-semibold"
-                onClick={() => fetchSettlements(page, rowsPerPage)}
-                disabled={fetchStatus === "loading"}>
-                Refresh
-              </Button>
-            </div>
-            {renderContent()}
-          </CardContent>
+        <div className="bg-white p-4 rounded-xl shadow-sm">
+          <div className="flex items-center justify-between mb-4 px-2">
+            <h2 className="text-lg font-semibold">Payout Requests</h2>
+            <Button
+              size="sm"
+              variant="ghost"
+              onPress={() => fetchPayouts(page)}
+              disabled={loading}>
+              Refresh
+            </Button>
+          </div>
+
+          <Table
+            aria-label="Payouts table"
+            bottomContent={
+              totalPages > 0 ? (
+                <div className="flex w-full justify-center">
+                  <Pagination
+                    isCompact
+                    showControls
+                    showShadow
+                    color="primary"
+                    page={page}
+                    total={totalPages}
+                    onChange={(page) => setPage(page)}
+                  />
+                </div>
+              ) : null
+            }>
+            <TableHeader columns={columns}>
+              {(column) => (
+                <TableColumn
+                  key={column.uid}
+                  align={column.uid === "amount" ? "end" : "start"}>
+                  {column.name}
+                </TableColumn>
+              )}
+            </TableHeader>
+            <TableBody
+              items={payouts}
+              loadingContent={<Spinner />}
+              loadingState={loading ? "loading" : "idle"}
+              emptyContent={"No payouts found"}>
+              {(item) => (
+                <TableRow key={item.id}>
+                  {(columnKey) => (
+                    <TableCell>{renderCell(item, columnKey)}</TableCell>
+                  )}
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
         </div>
       </div>
     </div>
   );
-};
-
-export default AdminPayoutPage;
+}
