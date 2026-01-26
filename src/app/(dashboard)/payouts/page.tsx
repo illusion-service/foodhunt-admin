@@ -85,24 +85,23 @@ export default function AdminPayoutPage() {
     fetchPayouts(page);
   }, [page]);
 
-  const handleRetry = async (payoutId: string, currentRetryCount: number) => {
+  const handleRetry = async (payoutId: string) => {
     try {
-      const { error } = await supabase
-        .from("payouts")
-        .update({
-          status: "pending",
-          retry_count: currentRetryCount + 1,
-          failure_reason: null,
-        })
-        .eq("id", payoutId);
+      const response = await fetch("/api/payouts/retry", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ payout_id: payoutId }),
+      });
 
-      if (error) throw error;
+      const data = await response.json();
 
-      toast.success("Payout retry initiated");
+      if (!data.success) throw new Error(data.error || "Retry failed");
+
+      toast.success("Payout retry processed successfully");
       fetchPayouts(page); // Refresh data
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error retrying payout:", error);
-      toast.error("Failed to retry payout");
+      toast.error(error.message || "Failed to retry payout");
     }
   };
 
@@ -128,14 +127,14 @@ export default function AdminPayoutPage() {
               {new Intl.NumberFormat("en-NG", {
                 style: "currency",
                 currency: payout.currency || "NGN",
-              }).format(payout.amount)}
+              }).format(payout.amount / 100)}
             </p>
             <p className="text-tiny text-default-400">
               Fee:{" "}
               {new Intl.NumberFormat("en-NG", {
                 style: "currency",
                 currency: payout.currency || "NGN",
-              }).format(payout.fee_deducted || 0)}
+              }).format((payout.fee_deducted || 0) / 100)}
             </p>
           </div>
         );
@@ -174,7 +173,7 @@ export default function AdminPayoutPage() {
                 size="sm"
                 color="primary"
                 variant="flat"
-                onPress={() => handleRetry(payout.id, payout.retry_count || 0)}
+                onPress={() => handleRetry(payout.id)}
                 startContent={<RotateCw size={16} />}>
                 Retry
               </Button>
@@ -217,7 +216,7 @@ export default function AdminPayoutPage() {
                   {new Intl.NumberFormat("en-NG", {
                     style: "currency",
                     currency: "NGN",
-                  }).format(totalPendingAmount)}
+                  }).format(totalPendingAmount / 100)}
                 </h4>
               </div>
               <Banknote className="text-blue-500 text-3xl" />
