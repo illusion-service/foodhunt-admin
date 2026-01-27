@@ -99,9 +99,11 @@ export default function AdminPayoutPage() {
 
       toast.success("Payout retry processed successfully");
       fetchPayouts(page); // Refresh data
-    } catch (error: any) {
+    } catch (error) {
       console.error("Error retrying payout:", error);
-      toast.error(error.message || "Failed to retry payout");
+      toast.error(
+        error instanceof Error ? error.message : "Failed to retry payout",
+      );
     }
   };
 

@@ -41,10 +41,10 @@ export async function POST(req: Request) {
         }
 
         return NextResponse.json({ success: true, data });
-    } catch (error: any) {
+    } catch (error) {
         console.error("Error in retry payout API:", error);
         return NextResponse.json(
-            { success: false, error: error.message || "Internal server error" },
+            { success: false, error: error instanceof Error ? error.message : "Internal server error" },
             { status: 500 }
         );
     }
