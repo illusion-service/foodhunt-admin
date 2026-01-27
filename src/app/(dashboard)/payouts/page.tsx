@@ -129,14 +129,14 @@ export default function AdminPayoutPage() {
               {new Intl.NumberFormat("en-NG", {
                 style: "currency",
                 currency: payout.currency || "NGN",
-              }).format(payout.amount / 100)}
+              }).format(payout.amount)}
             </p>
             <p className="text-tiny text-default-400">
               Fee:{" "}
               {new Intl.NumberFormat("en-NG", {
                 style: "currency",
                 currency: payout.currency || "NGN",
-              }).format((payout.fee_deducted || 0) / 100)}
+              }).format(payout.fee_deducted || 0)}
             </p>
           </div>
         );
@@ -218,7 +218,7 @@ export default function AdminPayoutPage() {
                   {new Intl.NumberFormat("en-NG", {
                     style: "currency",
                     currency: "NGN",
-                  }).format(totalPendingAmount / 100)}
+                  }).format(totalPendingAmount)}
                 </h4>
               </div>
               <Banknote className="text-blue-500 text-3xl" />
