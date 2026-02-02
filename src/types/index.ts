@@ -153,3 +153,16 @@ export interface Payout {
     name: string;
   } | null;
 }
+
+export interface EmailChangeRequest {
+  id: string;
+  restaurant_id: string;
+  old_email: string;
+  new_email: string;
+  status: 'pending' | 'approved' | 'rejected';
+  created_at: string;
+  updated_at: string;
+  restaurants?: {
+    name: string;
+  } | null;
+}

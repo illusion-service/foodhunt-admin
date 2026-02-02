@@ -7,6 +7,7 @@ import {
   CircleDollarSign,
   ClipboardListIcon,
   HomeIcon,
+  Mail,
   PackageIcon,
   SettingsIcon,
   ShoppingBag,
@@ -60,6 +61,11 @@ export const Sidebar = () => {
       name: "Payouts",
       icon: CircleDollarSign,
       href: "/payouts",
+    },
+    {
+      name: "Email Requests",
+      icon: Mail,
+      href: "/email-requests",
     },
     {
       name: "Settings",
