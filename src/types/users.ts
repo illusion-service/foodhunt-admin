@@ -12,6 +12,7 @@ export interface User {
     is_paused: boolean | null;
     paused_reason: string | null;
     paused_at: string | null;
+    wallets?: { balance: number }[] | { balance: number } | null;
 }
 
 // Paginated response type
@@ -31,6 +32,7 @@ export type UserTableColumn =
     | "is_admin"
     | "is_paused"
     | "onboarding_complete"
+    | "wallet_balance"
     | "created_at"
     | "actions";
 

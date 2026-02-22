@@ -19,6 +19,7 @@ import {
   XCircle,
   Pause,
   Clock,
+  Wallet,
 } from "lucide-react";
 
 interface UserDetailsModalProps {
@@ -89,6 +90,26 @@ export default function UserDetailsModal({
                 </div>
               </div>
             )}
+
+            {/* Wallet Balance */}
+            <div className="flex items-start gap-3 p-3 bg-gray-bg rounded-lg">
+              <Wallet className="text-primary mt-1" size={20} />
+              <div className="flex-1">
+                <p className="text-sm text-subtitle-text">Wallet Balance</p>
+                <p className="font-medium">
+                  ₦
+                  {(user.wallets
+                    ? Array.isArray(user.wallets)
+                      ? user.wallets[0]?.balance
+                      : user.wallets.balance
+                    : 0
+                  )?.toLocaleString("en-NG", {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  }) || "0.00"}
+                </p>
+              </div>
+            </div>
 
             {/* Status Chips */}
             <div className="flex flex-wrap gap-2">

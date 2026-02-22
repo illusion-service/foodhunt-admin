@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
   // Build query
   let query = supabase
     .from("users")
-    .select("*", { count: "exact" });
+    .select("*, wallets(balance)", { count: "exact" });
 
   // Apply search
   if (search) {

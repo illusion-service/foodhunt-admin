@@ -244,6 +244,22 @@ export default function UsersPage() {
             {user.onboarding_complete ? "Complete" : "Incomplete"}
           </Chip>
         );
+      case "wallet_balance": {
+        const balance = user.wallets
+          ? Array.isArray(user.wallets)
+            ? user.wallets[0]?.balance
+            : user.wallets.balance
+          : 0;
+        return (
+          <p className="font-medium text-sm">
+            ₦
+            {(balance || 0).toLocaleString("en-NG", {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            })}
+          </p>
+        );
+      }
       case "created_at":
         return (
           <p className="text-sm">
@@ -382,7 +398,7 @@ export default function UsersPage() {
           {users.length > 0
             ? `${(page - 1) * rowsPerPage + 1}-${Math.min(
                 page * rowsPerPage,
-                total
+                total,
               )} of ${total}`
             : "No users"}
         </span>
@@ -477,6 +493,7 @@ export default function UsersPage() {
             <TableColumn key="onboarding_complete" allowsSorting>
               ONBOARDING
             </TableColumn>
+            <TableColumn key="wallet_balance">WALLET</TableColumn>
             <TableColumn key="created_at" allowsSorting>
               CREATED
             </TableColumn>

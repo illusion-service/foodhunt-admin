@@ -123,14 +123,16 @@ export default function StoresPage() {
     return () => clearTimeout(timer);
   }, [filters.search]);
 
-  const handleToggleActive = async (restaurantId: string) => {
+  const handleToggleActive = async (
+    restaurantId: string,
+    currentIsActive: boolean,
+  ) => {
     try {
-      const restaurant = restaurants.find((r) => r.id === restaurantId);
-      const action = restaurant?.is_active ? "deactivate" : "activate";
+      const action = currentIsActive ? "deactivate" : "activate";
 
       const res = await fetch(
         `/api/admin/restaurants/toggle?id=${restaurantId}&action=${action}`,
-        { method: "POST" }
+        { method: "POST" },
       );
       const result = await res.json();
 
@@ -153,7 +155,7 @@ export default function StoresPage() {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ note }),
-        }
+        },
       );
       const result = await res.json();
 
@@ -176,7 +178,7 @@ export default function StoresPage() {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ note }),
-        }
+        },
       );
       const result = await res.json();
 
@@ -213,7 +215,7 @@ export default function StoresPage() {
         .length,
       kycPending: restaurants.filter((r) => r.kyc_status === "pending").length,
       payoutVerified: restaurants.filter(
-        (r) => r.paystack_subaccount_isverified
+        (r) => r.paystack_subaccount_isverified,
       ).length,
     };
   }, [restaurants, total]);
@@ -291,10 +293,10 @@ export default function StoresPage() {
                 kycStatus === "approved"
                   ? STATUS_COLOR_MAP.approved
                   : kycStatus === "pending"
-                  ? STATUS_COLOR_MAP.pending
-                  : kycStatus === "rejected"
-                  ? STATUS_COLOR_MAP.rejected
-                  : "default"
+                    ? STATUS_COLOR_MAP.pending
+                    : kycStatus === "rejected"
+                      ? STATUS_COLOR_MAP.rejected
+                      : "default"
               }
               size="sm"
               variant="flat"
@@ -366,7 +368,9 @@ export default function StoresPage() {
                     }
                     color={restaurant.is_active ? "danger" : "success"}
                     className={restaurant.is_active ? "text-danger" : ""}
-                    onPress={() => handleToggleActive(restaurant.id)}>
+                    onPress={() =>
+                      handleToggleActive(restaurant.id, restaurant.is_active)
+                    }>
                     {restaurant.is_active ? "Deactivate" : "Activate"}
                   </DropdownItem>
                 </DropdownMenu>
@@ -377,7 +381,7 @@ export default function StoresPage() {
           return null;
       }
     },
-    []
+    [handleToggleActive, handleViewDetails, handleOpenKycModal],
   );
 
   const topContent = useMemo(() => {
@@ -482,7 +486,7 @@ export default function StoresPage() {
           {restaurants.length > 0
             ? `${(page - 1) * rowsPerPage + 1}-${Math.min(
                 page * rowsPerPage,
-                total
+                total,
               )} of ${total}`
             : "No restaurants"}
         </span>

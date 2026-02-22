@@ -29,7 +29,7 @@ interface RestaurantDetailsModalProps {
   restaurant: Restaurant | null;
   isOpen: boolean;
   onClose: () => void;
-  onToggleActive: (restaurantId: string) => void;
+  onToggleActive: (restaurantId: string, currentIsActive: boolean) => void;
   onOpenKycModal: (restaurant: Restaurant) => void;
 }
 
@@ -54,7 +54,7 @@ export default function RestaurantDetailsModal({
   };
 
   const getKycStatusColor = (
-    status: string | null
+    status: string | null,
   ): "success" | "warning" | "danger" | "default" => {
     switch (status) {
       case "approved":
@@ -343,7 +343,7 @@ export default function RestaurantDetailsModal({
           <Button
             color={restaurant.is_active ? "danger" : "success"}
             variant="flat"
-            onPress={() => onToggleActive(restaurant.id)}>
+            onPress={() => onToggleActive(restaurant.id, restaurant.is_active)}>
             {restaurant.is_active ? "Deactivate" : "Activate"} Restaurant
           </Button>
           <Button color="primary" onPress={onClose}>
