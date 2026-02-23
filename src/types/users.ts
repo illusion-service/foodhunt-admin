@@ -22,6 +22,7 @@ export interface PaginatedResponse<T> {
     page: number;
     limit: number;
     totalPages: number;
+    totalWalletBalance?: number;
 }
 
 // Table columns

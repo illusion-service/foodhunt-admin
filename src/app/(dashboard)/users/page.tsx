@@ -33,6 +33,7 @@ import {
   UserX,
   Filter,
   UserCog,
+  Wallet,
 } from "lucide-react";
 import { toast } from "sonner";
 import { User, PaginatedResponse, UserFilters } from "@/types/users";
@@ -50,6 +51,7 @@ export default function UsersPage() {
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [total, setTotal] = useState(0);
+  const [totalWalletBalance, setTotalWalletBalance] = useState(0);
   const [page, setPage] = useState(1);
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const [sortDescriptor, setSortDescriptor] = useState<SortDescriptor>({
@@ -90,6 +92,9 @@ export default function UsersPage() {
       if (res.ok) {
         setUsers(data.data);
         setTotal(data.total);
+        if (data.totalWalletBalance !== undefined) {
+          setTotalWalletBalance(data.totalWalletBalance);
+        }
       } else {
         toast.error("Failed to load users");
       }
@@ -187,8 +192,9 @@ export default function UsersPage() {
       active: users.filter((u) => !u.is_paused).length,
       paused: users.filter((u) => u.is_paused).length,
       admins: users.filter((u) => u.is_admin).length,
+      walletBalance: totalWalletBalance,
     };
-  }, [users, total]);
+  }, [users, total, totalWalletBalance]);
 
   const renderCell = useCallback((user: User, columnKey: React.Key) => {
     switch (columnKey) {
@@ -434,7 +440,7 @@ export default function UsersPage() {
       </div>
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <StatsCard
           title="Total Users"
           value={stats.total}
@@ -461,6 +467,14 @@ export default function UsersPage() {
           value={stats.admins}
           icon={Shield}
           color="bg-gradient-to-br from-orange-500 to-orange-600"
+          loading={loading}
+        />
+        <StatsCard
+          title="Total Wallet Balance"
+          value={stats.walletBalance}
+          isCurrency
+          icon={Wallet}
+          color="bg-gradient-to-br from-purple-500 to-purple-600"
           loading={loading}
         />
       </div>
@@ -547,6 +561,7 @@ interface StatsCardProps {
   icon: React.ElementType;
   color: string;
   loading: boolean;
+  isCurrency?: boolean;
 }
 
 function StatsCard({
@@ -555,6 +570,7 @@ function StatsCard({
   icon: Icon,
   color,
   loading,
+  isCurrency,
 }: StatsCardProps) {
   return (
     <div className="bg-white rounded-2xl shadow-sm border border-gray-border p-5 hover:shadow-md transition-all duration-300 group">
@@ -569,7 +585,14 @@ function StatsCard({
         {loading ? (
           <Skeleton className="h-8 w-16 rounded-lg" />
         ) : (
-          <p className="text-3xl font-bold text-body-text">{value}</p>
+          <p className="text-3xl font-bold text-body-text">
+            {isCurrency
+              ? `₦${(value || 0).toLocaleString("en-NG", {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}`
+              : value}
+          </p>
         )}
       </div>
     </div>

@@ -60,11 +60,19 @@ export async function GET(request: NextRequest) {
 
   const totalPages = Math.ceil((count || 0) / limit);
 
+  // Calculate total wallet balance (for admin stats)
+  // This aggregates across all users, not just the CURRENT page
+  const { data: allWallets } = await supabase.from("wallets").select("balance");
+  const totalWalletBalance =
+    allWallets?.reduce((sum, wallet) => sum + (Number(wallet.balance) || 0), 0) ||
+    0;
+
   return Response.json({
     data: data || [],
     total: count || 0,
     page,
     limit,
     totalPages,
+    totalWalletBalance,
   });
 }
