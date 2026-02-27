@@ -28,6 +28,7 @@ interface UserDetailsModalProps {
   onClose: () => void;
   onToggleAdmin: (userId: string) => void;
   onTogglePause: (userId: string) => void;
+  onUpdateBalance: (userId: string) => void;
 }
 
 export default function UserDetailsModal({
@@ -36,6 +37,7 @@ export default function UserDetailsModal({
   onClose,
   onToggleAdmin,
   onTogglePause,
+  onUpdateBalance,
 }: UserDetailsModalProps) {
   if (!user) return null;
 
@@ -210,6 +212,12 @@ export default function UserDetailsModal({
             variant="flat"
             onPress={() => onToggleAdmin(user.id)}>
             {user.is_admin ? "Remove Admin" : "Make Admin"}
+          </Button>
+          <Button
+            color="secondary"
+            variant="flat"
+            onPress={() => onUpdateBalance(user.id)}>
+            Update Balance
           </Button>
           <Button color="primary" onPress={onClose}>
             Close

@@ -39,6 +39,7 @@ import { toast } from "sonner";
 import { User, PaginatedResponse, UserFilters } from "@/types/users";
 import UserDetailsModal from "./_components/UserDetailsModal";
 import PauseUserModal from "./_components/PauseUserModal";
+import UpdateBalanceModal from "./_components/UpdateBalanceModal";
 
 const STATUS_COLOR_MAP: Record<string, ChipProps["color"]> = {
   active: "success",
@@ -69,6 +70,10 @@ export default function UsersPage() {
   const [detailsModalOpen, setDetailsModalOpen] = useState(false);
   const [pauseModalOpen, setPauseModalOpen] = useState(false);
   const [userToPause, setUserToPause] = useState<User | null>(null);
+  const [balanceModalOpen, setBalanceModalOpen] = useState(false);
+  const [userToUpdateBalance, setUserToUpdateBalance] = useState<User | null>(
+    null,
+  );
 
   const fetchUsers = useCallback(async () => {
     setLoading(true);
@@ -180,6 +185,42 @@ export default function UsersPage() {
   const handlePauseConfirm = (reason: string) => {
     if (userToPause) {
       handleTogglePause(userToPause.id, reason);
+    }
+  };
+
+  const handleUpdateBalanceClick = (user: User) => {
+    setUserToUpdateBalance(user);
+    setBalanceModalOpen(true);
+  };
+
+  const handleUpdateBalance = async (
+    userId: string,
+    amount: number,
+    note: string,
+  ) => {
+    const res = await fetch(`/api/admin/users/${userId}/update-balance`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ amount, note }),
+    });
+    const result = await res.json();
+
+    if (res.ok) {
+      toast.success(result.message);
+      fetchUsers();
+      if (selectedUser?.id === userId) {
+        // Refresh the displayed user
+        const updatedUser = { ...selectedUser };
+        if (Array.isArray(updatedUser.wallets)) {
+          updatedUser.wallets = [{ balance: result.newBalance }];
+        } else {
+          updatedUser.wallets = { balance: result.newBalance };
+        }
+        setSelectedUser(updatedUser as User);
+      }
+    } else {
+      toast.error(result.error || "Failed to update balance");
+      throw new Error(result.error);
     }
   };
 
@@ -303,6 +344,12 @@ export default function UsersPage() {
                   className={user.is_paused ? "" : "text-danger"}
                   onPress={() => handlePauseClick(user)}>
                   {user.is_paused ? "Unpause User" : "Pause User"}
+                </DropdownItem>
+                <DropdownItem
+                  key="update-balance"
+                  startContent={<Wallet size={16} />}
+                  onPress={() => handleUpdateBalanceClick(user)}>
+                  Update Balance
                 </DropdownItem>
               </DropdownMenu>
             </Dropdown>
@@ -539,6 +586,13 @@ export default function UsersPage() {
           const user = users.find((u) => u.id === userId);
           if (user) handlePauseClick(user);
         }}
+        onUpdateBalance={(userId) => {
+          const user = users.find((u) => u.id === userId) || selectedUser;
+          if (user) {
+            setDetailsModalOpen(false);
+            handleUpdateBalanceClick(user);
+          }
+        }}
       />
 
       <PauseUserModal
@@ -549,6 +603,26 @@ export default function UsersPage() {
           userToPause?.first_name && userToPause?.last_name
             ? `${userToPause.first_name} ${userToPause.last_name}`
             : userToPause?.email || "User"
+        }
+      />
+
+      <UpdateBalanceModal
+        isOpen={balanceModalOpen}
+        onClose={() => setBalanceModalOpen(false)}
+        onConfirm={(amount, note) =>
+          handleUpdateBalance(userToUpdateBalance!.id, amount, note)
+        }
+        userName={
+          userToUpdateBalance?.first_name && userToUpdateBalance?.last_name
+            ? `${userToUpdateBalance.first_name} ${userToUpdateBalance.last_name}`
+            : userToUpdateBalance?.email || "User"
+        }
+        currentBalance={
+          userToUpdateBalance?.wallets
+            ? Array.isArray(userToUpdateBalance.wallets)
+              ? userToUpdateBalance.wallets[0]?.balance || 0
+              : userToUpdateBalance.wallets.balance || 0
+            : 0
         }
       />
     </div>
