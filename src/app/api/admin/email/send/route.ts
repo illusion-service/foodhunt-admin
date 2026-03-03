@@ -94,7 +94,6 @@ export async function POST(request: NextRequest) {
 
         if (historyError) {
             console.error("Failed to create email history:", historyError);
-            // Continue without history tracking
         }
 
         // Send emails in batches

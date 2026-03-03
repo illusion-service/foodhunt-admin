@@ -198,28 +198,26 @@ export default function UsersPage() {
     amount: number,
     note: string,
   ) => {
-    const res = await fetch(`/api/admin/users/${userId}/update-balance`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ amount, note }),
-    });
+    const res = await fetch(
+      `/api/admin/users/${userId}/update-balance/request`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ amount, note }),
+      },
+    );
     const result = await res.json();
 
+    console.log("results", res);
+
     if (res.ok) {
-      toast.success(result.message);
-      fetchUsers();
-      if (selectedUser?.id === userId) {
-        // Refresh the displayed user
-        const updatedUser = { ...selectedUser };
-        if (Array.isArray(updatedUser.wallets)) {
-          updatedUser.wallets = [{ balance: result.newBalance }];
-        } else {
-          updatedUser.wallets = { balance: result.newBalance };
-        }
-        setSelectedUser(updatedUser as User);
-      }
+      toast.success(
+        result.message || "Confirmation email sent. Please check your inbox.",
+      );
+      setBalanceModalOpen(false);
     } else {
-      toast.error(result.error || "Failed to update balance");
+      console.log(result);
+      toast.error(result.error || "Failed to initiate balance update");
       throw new Error(result.error);
     }
   };
