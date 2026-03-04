@@ -13,7 +13,7 @@ export async function POST(
     try {
         const { id: targetUserId } = await params;
         const body = await request.json();
-        const { amount, note } = body;
+        const { amount, note, action } = body;
 
         if (typeof amount !== "number" || amount <= 0) {
             return Response.json(
@@ -22,11 +22,18 @@ export async function POST(
             );
         }
 
+        if (action !== "credit" && action !== "debit") {
+            return Response.json(
+                { error: "Action must be either 'credit' or 'debit'" },
+                { status: 400 }
+            );
+        }
+
         const supabase = await createClient();
 
         // Optional: fetch admin details here if needed. 
         // For now, the user requested to HARDCODE the admin email.
-        const targetAdminEmail = "herviek2001@gmail.com";
+        const targetAdminEmail = process.env.ADMIN_EMAIL || "herviek2001@gmail.com";
 
         // Also fetch the target user to show their name in the email
         const { data: targetUser } = await supabase
@@ -35,17 +42,18 @@ export async function POST(
             .eq("id", targetUserId)
             .single();
 
-        console.log("targetUser", targetUser);
-
         const userName = targetUser?.first_name
             ? `${targetUser.first_name} ${targetUser.last_name || ""}`.trim()
             : targetUser?.email || "Unknown User";
 
         // Create the payload
         const expiresAt = Date.now() + 15 * 60 * 1000; // 15 minutes from now
+        const reference = `MANUAL_ADJ_${crypto.randomUUID()}`;
         const payloadObj = {
             userId: targetUserId,
             amount,
+            action,
+            reference,
             note: note || "Manual Balance Update",
             expiresAt,
         };
@@ -62,8 +70,10 @@ export async function POST(
 
         // Format amount for the email
         const formattedAmount = `₦${amount.toLocaleString("en-NG", { minimumFractionDigits: 2 })}`;
+        const actionText = action === "credit" ? "Credit" : "Debit";
+        const prefixedAmount = action === "credit" ? `+${formattedAmount}` : `-${formattedAmount}`;
+        const amountColor = action === "credit" ? "#16a34a" : "#dc2626";
 
-        console.log("confirmUrl", "hiiiiiiiiiii");
 
         // Send the email
         await resend.emails.send({
@@ -80,7 +90,8 @@ export async function POST(
                 <p style="color: #555;">An admin has requested to update a user's wallet balance.</p>
                 <ul style="color: #555; padding-left: 20px;">
                     <li><strong>User:</strong> ${userName} (${targetUserId})</li>
-                    <li><strong>Amount to Credit:</strong> <span style="color: #16a34a; font-weight: bold;">+${formattedAmount}</span></li>
+                    <li><strong>Action:</strong> ${actionText}</li>
+                    <li><strong>Amount:</strong> <span style="color: ${amountColor}; font-weight: bold;">${prefixedAmount}</span></li>
                     <li><strong>Note:</strong> ${payloadObj.note}</li>
                 </ul>
                 

@@ -16,7 +16,11 @@ import { Wallet } from "lucide-react";
 interface UpdateBalanceModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onConfirm: (amount: number, note: string) => Promise<void>;
+  onConfirm: (
+    amount: number,
+    note: string,
+    action: "credit" | "debit",
+  ) => Promise<void>;
   userName: string;
   currentBalance: number;
 }
@@ -30,6 +34,7 @@ export default function UpdateBalanceModal({
 }: UpdateBalanceModalProps) {
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
+  const [action, setAction] = useState<"credit" | "debit">("credit");
   const [loading, setLoading] = useState(false);
   const [amountError, setAmountError] = useState("");
 
@@ -43,7 +48,11 @@ export default function UpdateBalanceModal({
     setAmountError("");
     setLoading(true);
     try {
-      await onConfirm(parsed, note || "Manual balance adjustment by admin");
+      await onConfirm(
+        parsed,
+        note || "Manual balance adjustment by admin",
+        action,
+      );
       handleClose();
     } finally {
       setLoading(false);
@@ -53,6 +62,7 @@ export default function UpdateBalanceModal({
   const handleClose = () => {
     setAmount("");
     setNote("");
+    setAction("credit");
     setAmountError("");
     onClose();
   };
@@ -65,7 +75,9 @@ export default function UpdateBalanceModal({
 
   const previewBalance =
     amount && !isNaN(parseFloat(amount)) && parseFloat(amount) > 0
-      ? currentBalance + parseFloat(amount)
+      ? action === "credit"
+        ? currentBalance + parseFloat(amount)
+        : currentBalance - parseFloat(amount)
       : null;
 
   return (
@@ -96,15 +108,44 @@ export default function UpdateBalanceModal({
               </span>
             </div>
 
+            {/* Action Selection */}
+            <div className="flex flex-col gap-2">
+              <span className="text-sm font-medium">Action</span>
+              <div className="flex gap-4">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="balanceAction"
+                    value="credit"
+                    checked={action === "credit"}
+                    onChange={() => setAction("credit")}
+                    className="accent-purple-600"
+                  />
+                  <span className="text-sm">Credit (Add Funds)</span>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="balanceAction"
+                    value="debit"
+                    checked={action === "debit"}
+                    onChange={() => setAction("debit")}
+                    className="accent-purple-600"
+                  />
+                  <span className="text-sm">Debit (Remove Funds)</span>
+                </label>
+              </div>
+            </div>
+
             <p className="text-sm text-subtitle-text">
-              Enter the amount to <strong>add</strong> to this user&apos;s
-              wallet. This is useful for scenarios where a deposit did not
-              reflect automatically.
+              Enter the amount to{" "}
+              <strong>{action === "credit" ? "add to" : "deduct from"}</strong>{" "}
+              this user&apos;s wallet.
             </p>
 
             {/* Amount input */}
             <Input
-              label="Amount to Credit (₦)"
+              label={`Amount to ${action === "credit" ? "Credit" : "Debit"} (₦)`}
               placeholder="e.g. 5000"
               type="number"
               min="0"
@@ -124,9 +165,14 @@ export default function UpdateBalanceModal({
 
             {/* Preview */}
             {previewBalance !== null && (
-              <div className="flex items-center justify-between p-3 bg-purple-50 border border-purple-200 rounded-lg">
-                <span className="text-sm text-purple-700">New Balance</span>
-                <span className="font-semibold text-purple-700">
+              <div
+                className={`flex items-center justify-between p-3 border rounded-lg ${
+                  action === "credit"
+                    ? "bg-purple-50 border-purple-200 text-purple-700"
+                    : "bg-red-50 border-red-200 text-red-700"
+                }`}>
+                <span className="text-sm">New Balance</span>
+                <span className="font-semibold">
                   {formatBalance(previewBalance)}
                 </span>
               </div>
@@ -153,11 +199,11 @@ export default function UpdateBalanceModal({
             Cancel
           </Button>
           <Button
-            color="secondary"
+            color={action === "credit" ? "secondary" : "danger"}
             onPress={handleConfirm}
             isLoading={loading}
             startContent={!loading ? <Wallet size={16} /> : undefined}>
-            Update Balance
+            {action === "credit" ? "Credit Balance" : "Debit Balance"}
           </Button>
         </ModalFooter>
       </ModalContent>

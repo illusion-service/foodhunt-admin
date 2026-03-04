@@ -197,13 +197,14 @@ export default function UsersPage() {
     userId: string,
     amount: number,
     note: string,
+    action: "credit" | "debit",
   ) => {
     const res = await fetch(
       `/api/admin/users/${userId}/update-balance/request`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ amount, note }),
+        body: JSON.stringify({ amount, note, action }),
       },
     );
     const result = await res.json();
@@ -607,8 +608,8 @@ export default function UsersPage() {
       <UpdateBalanceModal
         isOpen={balanceModalOpen}
         onClose={() => setBalanceModalOpen(false)}
-        onConfirm={(amount, note) =>
-          handleUpdateBalance(userToUpdateBalance!.id, amount, note)
+        onConfirm={(amount, note, action) =>
+          handleUpdateBalance(userToUpdateBalance!.id, amount, note, action)
         }
         userName={
           userToUpdateBalance?.first_name && userToUpdateBalance?.last_name
