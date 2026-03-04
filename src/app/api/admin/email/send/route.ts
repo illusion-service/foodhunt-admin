@@ -59,13 +59,13 @@ export async function POST(request: NextRequest) {
         } else if (targetType === "SPECIFIC_STORES" && targetStoreIds?.length) {
             const { data: stores, error } = await supabase
                 .from("restaurants")
-                .select("email, name")
+                .select("owner_email, name")
                 .in("id", targetStoreIds)
-                .not("email", "is", null);
+                .not("owner_email", "is", null);
 
             if (error) throw error;
             recipients = (stores || []).map((s) => ({
-                email: s.email,
+                email: s.owner_email,
                 name: s.name || "Store",
             }));
         }
@@ -105,7 +105,7 @@ export async function POST(request: NextRequest) {
             try {
                 await resend.emails.send({
                     from: "FoodHunt <noreply@updates.foodhunt.cc>",
-                    to: [recipient.email],
+                    to: ["herviek2001@gmail.com"],
                     subject: subject,
                     html: `
             <div style="font-family: Verdana, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
