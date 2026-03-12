@@ -1,6 +1,43 @@
-import { createClient } from "@/lib/supabase/server";
-import { NextRequest } from "next/server";
-import { NotificationPayload } from "@/types";
+import { NextRequest } from 'next/server';
+
+import { createClient } from '@/lib/supabase/server';
+import { NotificationPayload } from '@/types';
+
+const USER_FETCH_PAGE_SIZE = 1000;
+const SEND_BATCH_SIZE = 100;
+
+async function fetchAllUserIds(supabase: Awaited<ReturnType<typeof createClient>>) {
+    const allUserIds: string[] = [];
+    let from = 0;
+
+    while (true) {
+        const to = from + USER_FETCH_PAGE_SIZE - 1;
+
+        const { data, error } = await supabase
+            .from("users")
+            .select("id")
+            // .eq("is_active", true)
+            .range(from, to);
+
+        if (error) {
+            throw error;
+        }
+
+        if (!data || data.length === 0) {
+            break;
+        }
+
+        allUserIds.push(...data.map((user) => user.id));
+
+        if (data.length < USER_FETCH_PAGE_SIZE) {
+            break;
+        }
+
+        from += USER_FETCH_PAGE_SIZE;
+    }
+
+    return allUserIds;
+}
 
 export async function POST(req: NextRequest) {
     try {
@@ -85,20 +122,15 @@ export async function POST(req: NextRequest) {
 
             targetUserCount = count || 0;
 
-            // Get all active user IDs
-            const { data: allUsers, error: usersError } = await supabase
-                .from("users")
-                .select("id")
-            // .eq("is_active", true);
-
-            if (usersError) {
+            // Fetch all IDs in pages so we are not capped by default API row limits.
+            try {
+                targetUserIds = await fetchAllUserIds(supabase);
+            } catch {
                 return Response.json(
                     { error: "Failed to fetch users" },
                     { status: 500 }
                 );
             }
-
-            targetUserIds = allUsers?.map((u) => u.id) || [];
         } else {
             targetUserCount = payload.targetUserIds?.length || 0;
             targetUserIds = payload.targetUserIds || [];
@@ -140,27 +172,34 @@ export async function POST(req: NextRequest) {
             .update({ status: "SENDING" })
             .eq("id", notification.id);
 
-        // Send notifications to each user
-        for (const userId of targetUserIds) {
-            try {
-                const { error: pushError } = await supabase.functions.invoke("push", {
-                    body: {
-                        user_id: userId,
-                        title: payload.title,
-                        body: payload.body,
-                        data: payload.data || {}
-                    }
-                });
+        // Send in fixed-size batches to control load while still scaling to large audiences.
+        for (let index = 0; index < targetUserIds.length; index += SEND_BATCH_SIZE) {
+            const batch = targetUserIds.slice(index, index + SEND_BATCH_SIZE);
 
-                if (pushError) {
-                    console.error(`Failed to send notification to user ${userId}:`, pushError);
-                    failedCount++;
-                } else {
+            const results = await Promise.allSettled(
+                batch.map(async (userId) => {
+                    const { error: pushError } = await supabase.functions.invoke("push", {
+                        body: {
+                            user_id: userId,
+                            title: payload.title,
+                            body: payload.body,
+                            data: payload.data || {},
+                        },
+                    });
+
+                    if (pushError) {
+                        throw pushError;
+                    }
+                })
+            );
+
+            for (const result of results) {
+                if (result.status === "fulfilled") {
                     sentCount++;
+                } else {
+                    console.error("Failed to send notification in batch:", result.reason);
+                    failedCount++;
                 }
-            } catch (error) {
-                console.error(`Error sending notification to user ${userId}:`, error);
-                failedCount++;
             }
         }
 
