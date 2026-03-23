@@ -1,14 +1,15 @@
 "use client";
-import React, { useEffect, useState } from "react";
-import { Lock, CheckCircle, Eye, EyeOff } from "lucide-react";
-import { Formik, Form, Field, FormikProps, FieldProps } from "formik";
-import * as Yup from "yup";
-import { User, AuthError } from "@supabase/supabase-js";
-import { createClient } from "@/lib/supabase/client";
-import { PasswordFormValues } from "@/types";
-import { toast } from "sonner";
-import { AppButton, AppInput } from "@/components";
-import { Card, Divider, FormControlLabel, IconButton, Switch } from "@mui/material";
+import { Field, FieldProps, Form, Formik, FormikProps } from 'formik';
+import { CheckCircle, Eye, EyeOff, Lock } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { toast } from 'sonner';
+import * as Yup from 'yup';
+
+import { AppButton, AppInput } from '@/components';
+import { createClient } from '@/lib/supabase/client';
+import { PasswordFormValues } from '@/types';
+import { Card, Divider, FormControlLabel, IconButton, Switch } from '@mui/material';
+import { AuthError, User } from '@supabase/supabase-js';
 
 // Password validation schema
 const passwordSchema = Yup.object().shape({

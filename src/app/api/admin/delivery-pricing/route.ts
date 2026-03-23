@@ -1,6 +1,7 @@
-import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
-import { NextRequest } from "next/server";
+import { NextRequest } from 'next/server';
+
+import { createAdminClient } from '@/lib/supabase/admin';
+import { createClient } from '@/lib/supabase/server';
 
 const DEFAULT_SETTINGS = {
   id: "global",
