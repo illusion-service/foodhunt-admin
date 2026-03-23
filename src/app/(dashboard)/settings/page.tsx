@@ -1,5 +1,5 @@
 "use client";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Lock, CheckCircle, Eye, EyeOff } from "lucide-react";
 import { Formik, Form, Field, FormikProps, FieldProps } from "formik";
 import * as Yup from "yup";
@@ -8,7 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 import { PasswordFormValues } from "@/types";
 import { toast } from "sonner";
 import { AppButton, AppInput } from "@/components";
-import { Card, Divider, IconButton } from "@mui/material";
+import { Card, Divider, FormControlLabel, IconButton, Switch } from "@mui/material";
 
 // Password validation schema
 const passwordSchema = Yup.object().shape({
@@ -32,10 +32,39 @@ const passwordSchema = Yup.object().shape({
     .oneOf([Yup.ref("newPassword")], "Passwords must match"),
 });
 
+type DeliveryPricingFormValues = {
+  base_fee: number;
+  free_distance_km: number;
+  fee_per_km: number;
+  minimum_delivery_fee: number;
+  surge_multiplier: number;
+  is_enabled: boolean;
+};
+
+const deliveryPricingSchema = Yup.object().shape({
+  base_fee: Yup.number().min(0, "Must be 0 or more").required("Required"),
+  free_distance_km: Yup.number().min(0, "Must be 0 or more").required("Required"),
+  fee_per_km: Yup.number().min(0, "Must be 0 or more").required("Required"),
+  minimum_delivery_fee: Yup.number().min(0, "Must be 0 or more").required("Required"),
+  surge_multiplier: Yup.number().moreThan(0, "Must be greater than 0").required("Required"),
+  is_enabled: Yup.boolean().required(),
+});
+
 const Settings: React.FC = () => {
   const supabase = createClient();
   const [isUpdating, setIsUpdating] = useState<boolean>(false);
+  const [loadingPricing, setLoadingPricing] = useState<boolean>(true);
+  const [savingPricing, setSavingPricing] = useState<boolean>(false);
   const [success, setSuccess] = useState<boolean>(false);
+  const [initialDeliveryPricing, setInitialDeliveryPricing] =
+    useState<DeliveryPricingFormValues>({
+      base_fee: 1200,
+      free_distance_km: 4,
+      fee_per_km: 300,
+      minimum_delivery_fee: 1200,
+      surge_multiplier: 1,
+      is_enabled: true,
+    });
   const [showPasswords, setShowPasswords] = useState<{
     current: boolean;
     new: boolean;
@@ -59,6 +88,84 @@ const Settings: React.FC = () => {
       ...prev,
       [field]: !prev[field],
     }));
+  };
+
+  const loadDeliveryPricing = async (): Promise<void> => {
+    try {
+      setLoadingPricing(true);
+      const response = await fetch("/api/admin/delivery-pricing", {
+        method: "GET",
+      });
+
+      const payload = await response.json();
+      if (!response.ok) {
+        throw new Error(payload.error || "Failed to load delivery pricing");
+      }
+
+      if (payload?.data) {
+        setInitialDeliveryPricing({
+          base_fee: Number(payload.data.base_fee ?? 1200),
+          free_distance_km: Number(payload.data.free_distance_km ?? 4),
+          fee_per_km: Number(payload.data.fee_per_km ?? 300),
+          minimum_delivery_fee: Number(payload.data.minimum_delivery_fee ?? 1200),
+          surge_multiplier: Number(payload.data.surge_multiplier ?? 1),
+          is_enabled: Boolean(payload.data.is_enabled ?? true),
+        });
+      }
+    } catch (error) {
+      const errorMessage =
+        error instanceof Error
+          ? error.message
+          : "Failed to load delivery pricing settings";
+      toast.error(errorMessage);
+    } finally {
+      setLoadingPricing(false);
+    }
+  };
+
+  useEffect(() => {
+    loadDeliveryPricing();
+  }, []);
+
+  const handleDeliveryPricingSubmit = async (
+    values: DeliveryPricingFormValues,
+  ): Promise<void> => {
+    setSavingPricing(true);
+
+    try {
+      const response = await fetch("/api/admin/delivery-pricing", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(values),
+      });
+
+      const payload = await response.json();
+      if (!response.ok) {
+        throw new Error(payload.error || "Failed to update delivery pricing");
+      }
+
+      toast.success("Delivery pricing updated successfully");
+      if (payload?.data) {
+        setInitialDeliveryPricing({
+          base_fee: Number(payload.data.base_fee),
+          free_distance_km: Number(payload.data.free_distance_km),
+          fee_per_km: Number(payload.data.fee_per_km),
+          minimum_delivery_fee: Number(payload.data.minimum_delivery_fee),
+          surge_multiplier: Number(payload.data.surge_multiplier),
+          is_enabled: Boolean(payload.data.is_enabled),
+        });
+      }
+    } catch (error) {
+      const errorMessage =
+        error instanceof Error
+          ? error.message
+          : "Failed to update delivery pricing";
+      toast.error(errorMessage);
+    } finally {
+      setSavingPricing(false);
+    }
   };
 
   const handleSubmit = async (
@@ -127,7 +234,121 @@ const Settings: React.FC = () => {
   };
 
   return (
-    <div className="max-w-xl mx-auto py-8 min-h-screen h-full">
+    <div className="max-w-2xl mx-auto py-8 min-h-screen h-full space-y-6">
+      <Card className="!shadow-none !border !rounded-xl p-4 lg:p-6">
+        <div className="flex items-center space-x-2 pb-0 mb-0">
+          <h2 className="text-lg font-semibold">Delivery Pricing</h2>
+        </div>
+        <Divider className="!my-6" />
+
+        {loadingPricing ? (
+          <p className="text-sm text-gray-500">Loading delivery pricing...</p>
+        ) : (
+          <Formik
+            initialValues={initialDeliveryPricing}
+            enableReinitialize
+            validationSchema={deliveryPricingSchema}
+            onSubmit={handleDeliveryPricingSubmit}
+            validateOnChange
+            validateOnBlur>
+            {({ values, isValid, setFieldValue }: FormikProps<DeliveryPricingFormValues>) => (
+              <Form className="space-y-4">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  <Field name="base_fee">
+                    {({ field }: { field: FieldProps["field"] }) => (
+                      <AppInput
+                        {...field}
+                        fullWidth
+                        type="number"
+                        label="Base Fee (NGN)"
+                        placeholder="1200"
+                      />
+                    )}
+                  </Field>
+
+                  <Field name="minimum_delivery_fee">
+                    {({ field }: { field: FieldProps["field"] }) => (
+                      <AppInput
+                        {...field}
+                        fullWidth
+                        type="number"
+                        label="Minimum Fee (NGN)"
+                        placeholder="1200"
+                      />
+                    )}
+                  </Field>
+
+                  <Field name="free_distance_km">
+                    {({ field }: { field: FieldProps["field"] }) => (
+                      <AppInput
+                        {...field}
+                        fullWidth
+                        type="number"
+                        label="Included Distance (km)"
+                        placeholder="4"
+                      />
+                    )}
+                  </Field>
+
+                  <Field name="fee_per_km">
+                    {({ field }: { field: FieldProps["field"] }) => (
+                      <AppInput
+                        {...field}
+                        fullWidth
+                        type="number"
+                        label="Fee Per Extra km (NGN)"
+                        placeholder="300"
+                      />
+                    )}
+                  </Field>
+
+                  <Field name="surge_multiplier">
+                    {({ field }: { field: FieldProps["field"] }) => (
+                      <AppInput
+                        {...field}
+                        fullWidth
+                        type="number"
+                        label="Surge Multiplier"
+                        placeholder="1"
+                        inputProps={{ step: "0.01", min: "0.01" }}
+                      />
+                    )}
+                  </Field>
+                </div>
+
+                <div className="pt-2">
+                  <FormControlLabel
+                    control={
+                      <Switch
+                        checked={values.is_enabled}
+                        onChange={(event) =>
+                          setFieldValue("is_enabled", event.target.checked)
+                        }
+                      />
+                    }
+                    label={
+                      values.is_enabled
+                        ? "Delivery charges enabled"
+                        : "Delivery charges disabled (fee = 0)"
+                    }
+                  />
+                </div>
+
+                <div className="pt-2">
+                  <AppButton
+                    type="submit"
+                    extraClass="!text-white !font-semibold !cursor-pointer"
+                    loading={savingPricing}
+                    isDisabled={savingPricing || !isValid}>
+                    Save Delivery Pricing
+                  </AppButton>
+                </div>
+              </Form>
+            )}
+          </Formik>
+        )}
+      </Card>
+
       <Card className="!shadow-none !border !rounded-xl p-4 lg:p-6">
         <div className="flex items-center space-x-2 pb-0 mb-0">
           <Lock className="text-primary" size={20} />

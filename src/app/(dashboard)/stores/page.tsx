@@ -1,48 +1,24 @@
 "use client";
 
-import { useEffect, useState, useMemo, useCallback } from "react";
 import {
-  Table,
-  TableHeader,
-  TableColumn,
-  TableBody,
-  TableRow,
-  TableCell,
-  Pagination,
-  Input,
-  Button,
-  Chip,
-  Dropdown,
-  DropdownTrigger,
-  DropdownMenu,
-  DropdownItem,
-  Spinner,
-  SortDescriptor,
-  ChipProps,
-  Skeleton,
-} from "@heroui/react";
+    CheckCircle2, CreditCard, Eye, FileText, Filter, KeyRound, MoreVertical, Pause, Play, RefreshCw,
+    Search, Shield, Store as StoreIcon, XCircle
+} from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { toast } from 'sonner';
+
+import { PaginatedResponse, Restaurant, RestaurantFilters } from '@/types/restaurants';
 import {
-  Search,
-  MoreVertical,
-  Eye,
-  CheckCircle2,
-  XCircle,
-  Store as StoreIcon,
-  Shield,
-  Filter,
-  FileText,
-  Play,
-  Pause,
-  CreditCard,
-} from "lucide-react";
-import { toast } from "sonner";
-import {
-  Restaurant,
-  PaginatedResponse,
-  RestaurantFilters,
-} from "@/types/restaurants";
-import RestaurantDetailsModal from "./_components/RestaurantDetailsModal";
-import KYCReviewModal from "./_components/KYCReviewModal";
+    Button, Chip, ChipProps, Dropdown, DropdownItem, DropdownMenu, DropdownTrigger, Input,
+    Pagination, Skeleton, SortDescriptor, Spinner, Table, TableBody, TableCell, TableColumn,
+    TableHeader, TableRow
+} from '@heroui/react';
+
+import KYCReviewModal from './_components/KYCReviewModal';
+import RestaurantDetailsModal from './_components/RestaurantDetailsModal';
+import StorePasswordModal from './_components/StorePasswordModal';
+
+type PasswordAction = "change" | "reset";
 
 const STATUS_COLOR_MAP: Record<string, ChipProps["color"]> = {
   active: "success",
@@ -74,6 +50,9 @@ export default function StoresPage() {
     useState<Restaurant | null>(null);
   const [detailsModalOpen, setDetailsModalOpen] = useState(false);
   const [kycModalOpen, setKycModalOpen] = useState(false);
+  const [passwordModalOpen, setPasswordModalOpen] = useState(false);
+  const [passwordAction, setPasswordAction] =
+    useState<PasswordAction>("change");
 
   const fetchRestaurants = useCallback(async () => {
     setLoading(true);
@@ -201,6 +180,47 @@ export default function StoresPage() {
   const handleOpenKycModal = (restaurant: Restaurant) => {
     setSelectedRestaurant(restaurant);
     setKycModalOpen(true);
+  };
+
+  const handleOpenPasswordModal = (
+    restaurant: Restaurant,
+    action: PasswordAction,
+  ) => {
+    setSelectedRestaurant(restaurant);
+    setPasswordAction(action);
+    setPasswordModalOpen(true);
+  };
+
+  const handleStorePasswordAction = async (
+    action: PasswordAction,
+    password?: string,
+  ) => {
+    if (!selectedRestaurant) {
+      throw new Error("No restaurant selected");
+    }
+
+    const res = await fetch(
+      `/api/admin/restaurants/${selectedRestaurant.id}/password`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, password }),
+      },
+    );
+
+    const result = await res.json();
+
+    if (!res.ok) {
+      const message = result?.error || "Failed to update password";
+      toast.error(message);
+      throw new Error(message);
+    }
+
+    toast.success(result?.message || "Password updated successfully");
+
+    return {
+      temporaryPassword: result?.temporaryPassword as string | undefined,
+    };
   };
 
   const pages = Math.ceil(total / rowsPerPage);
@@ -373,6 +393,20 @@ export default function StoresPage() {
                     }>
                     {restaurant.is_active ? "Deactivate" : "Activate"}
                   </DropdownItem>
+                  {/* <DropdownItem
+                    key="change-password"
+                    startContent={<KeyRound size={16} />}
+                    onPress={() => handleOpenPasswordModal(restaurant, "change")}
+                  >
+                    Change Password
+                  </DropdownItem>
+                  <DropdownItem
+                    key="reset-password"
+                    startContent={<RefreshCw size={16} />}
+                    color="warning"
+                    onPress={() => handleOpenPasswordModal(restaurant, "reset")}>
+                    Reset Password
+                  </DropdownItem> */}
                 </DropdownMenu>
               </Dropdown>
             </div>
@@ -381,7 +415,12 @@ export default function StoresPage() {
           return null;
       }
     },
-    [handleToggleActive, handleViewDetails, handleOpenKycModal],
+    [
+      handleToggleActive,
+      handleViewDetails,
+      handleOpenKycModal,
+      handleOpenPasswordModal,
+    ],
   );
 
   const topContent = useMemo(() => {
@@ -633,6 +672,14 @@ export default function StoresPage() {
         onClose={() => setKycModalOpen(false)}
         onApprove={handleKycApprove}
         onReject={handleKycReject}
+      />
+
+      <StorePasswordModal
+        restaurant={selectedRestaurant}
+        isOpen={passwordModalOpen}
+        onClose={() => setPasswordModalOpen(false)}
+        initialAction={passwordAction}
+        onSubmit={handleStorePasswordAction}
       />
     </div>
   );
