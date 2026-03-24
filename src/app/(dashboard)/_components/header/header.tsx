@@ -10,13 +10,11 @@ import {
   MenuIcon,
 } from "lucide-react";
 import {
+  Dropdown,
+  DropdownTrigger,
   DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+  DropdownItem,
+} from "@heroui/react";
 import { useAuth } from "@/context";
 import logo from "@/assets/images/logo.png";
 import Image from "next/image";
@@ -47,43 +45,50 @@ export const Header = ({ onMenuToggle }: { onMenuToggle: () => void }) => {
           <span className="absolute top-0 right-0 h-2 w-2 bg-error rounded-full"></span>
         </button>
 
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
+        <Dropdown placement="bottom-end">
+          <DropdownTrigger>
             <div className="flex items-center space-x-2 cursor-pointer">
-              <div className="bg-primary text-white rounded-full w-10 h-10 flex items-center justify-center">
-                <div>
-                  <Image
-                    src={logo}
-                    className="rounded-lg w-10 h-10"
-                    alt="FoodHunt"
-                  />
-                </div>
+              <div className="bg-primary text-white rounded-full w-10 h-10 flex items-center justify-center overflow-hidden">
+                <Image
+                  src={logo}
+                  className="w-10 h-10 object-cover"
+                  alt="FoodHunt"
+                />
               </div>
               <div className="hidden md:block">
                 <p className="text-body-text font-medium">Admin</p>
                 <p className="text-subtitle-text text-sm">FoodHunt Admin</p>
               </div>
             </div>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent className="w-56">
-            <DropdownMenuLabel>My Account</DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem>
-              <SettingsIcon className="mr-2 h-4 w-4" />
-              <span>Settings</span>
-            </DropdownMenuItem>
-            <DropdownMenuItem>
-              <HelpCircleIcon className="mr-2 h-4 w-4" />
-              <span>Help</span>
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              className="text-destructive focus:text-destructive-foreground hover:!text-destructive-foreground cursor-pointer"
-              onClick={logout}>
-              <LogOutIcon className="mr-2 h-4 w-4" />
-              <span>Logout</span>
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+          </DropdownTrigger>
+          <DropdownMenu aria-label="Profile Actions" variant="flat">
+            <DropdownItem
+              key="profile"
+              className="h-14 gap-2"
+              isReadOnly
+              textValue="Account Label">
+              <p className="font-semibold">My Account</p>
+            </DropdownItem>
+            <DropdownItem
+              key="settings"
+              startContent={<SettingsIcon className="mr-2 h-4 w-4" />}>
+              Settings
+            </DropdownItem>
+            <DropdownItem
+              key="help"
+              startContent={<HelpCircleIcon className="mr-2 h-4 w-4" />}>
+              Help
+            </DropdownItem>
+            <DropdownItem
+              key="logout"
+              color="danger"
+              className="text-danger"
+              onPress={logout}
+              startContent={<LogOutIcon className="mr-2 h-4 w-4" />}>
+              Logout
+            </DropdownItem>
+          </DropdownMenu>
+        </Dropdown>
       </div>
     </header>
   );

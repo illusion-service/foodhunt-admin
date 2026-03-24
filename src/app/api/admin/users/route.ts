@@ -60,12 +60,32 @@ export async function GET(request: NextRequest) {
 
   const totalPages = Math.ceil((count || 0) / limit);
 
-  // Calculate total wallet balance (for admin stats)
-  // This aggregates across all users, not just the CURRENT page
-  const { data: allWallets } = await supabase.from("wallets").select("balance");
-  const totalWalletBalance =
-    allWallets?.reduce((sum, wallet) => sum + (Number(wallet.balance) || 0), 0) ||
-    0;
+  // Get counts for stats efficiently without downloading rows
+  const [
+    { count: activeCount },
+    { count: pausedCount },
+    { count: adminCount }
+  ] = await Promise.all([
+    supabase.from("users").select("*", { count: "exact", head: true }).or("is_paused.is.null,is_paused.eq.false"),
+    supabase.from("users").select("*", { count: "exact", head: true }).eq("is_paused", true),
+    supabase.from("users").select("*", { count: "exact", head: true }).eq("is_admin", true),
+  ]);
+
+  let totalWalletBalance = 0;
+
+  // Attempt to use RPC for scalable sum (Requires user to create the 'get_total_wallet_balance' SQL function)
+  const { data: rpcBalance, error: rpcError } = await supabase.rpc('get_total_wallet_balance');
+
+  if (!rpcError && rpcBalance !== null) {
+    totalWalletBalance = Number(rpcBalance);
+  } else {
+    // Fallback if RPC doesn't exist (NOTE: this is unscalable and limits to default 1000 rows max in Supabase!)
+    // To fix this fully, please create the Supabase RPC function 'get_total_wallet_balance'.
+    const { data: allWallets } = await supabase.from("wallets").select("balance");
+    totalWalletBalance =
+      allWallets?.reduce((sum, wallet) => sum + (Number(wallet.balance) || 0), 0) ||
+      0;
+  }
 
   return Response.json({
     data: data || [],
@@ -74,5 +94,8 @@ export async function GET(request: NextRequest) {
     limit,
     totalPages,
     totalWalletBalance,
+    totalActive: activeCount || 0,
+    totalPaused: pausedCount || 0,
+    totalAdmins: adminCount || 0,
   });
 }

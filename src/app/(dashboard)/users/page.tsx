@@ -53,6 +53,9 @@ export default function UsersPage() {
   const [loading, setLoading] = useState(true);
   const [total, setTotal] = useState(0);
   const [totalWalletBalance, setTotalWalletBalance] = useState(0);
+  const [totalActive, setTotalActive] = useState(0);
+  const [totalPaused, setTotalPaused] = useState(0);
+  const [totalAdmins, setTotalAdmins] = useState(0);
   const [page, setPage] = useState(1);
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const [sortDescriptor, setSortDescriptor] = useState<SortDescriptor>({
@@ -100,6 +103,9 @@ export default function UsersPage() {
         if (data.totalWalletBalance !== undefined) {
           setTotalWalletBalance(data.totalWalletBalance);
         }
+        if (data.totalActive !== undefined) setTotalActive(data.totalActive);
+        if (data.totalPaused !== undefined) setTotalPaused(data.totalPaused);
+        if (data.totalAdmins !== undefined) setTotalAdmins(data.totalAdmins);
       } else {
         toast.error("Failed to load users");
       }
@@ -229,12 +235,12 @@ export default function UsersPage() {
   const stats = useMemo(() => {
     return {
       total: total,
-      active: users.filter((u) => !u.is_paused).length,
-      paused: users.filter((u) => u.is_paused).length,
-      admins: users.filter((u) => u.is_admin).length,
+      active: totalActive,
+      paused: totalPaused,
+      admins: totalAdmins,
       walletBalance: totalWalletBalance,
     };
-  }, [users, total, totalWalletBalance]);
+  }, [total, totalActive, totalPaused, totalAdmins, totalWalletBalance]);
 
   const renderCell = useCallback((user: User, columnKey: React.Key) => {
     switch (columnKey) {

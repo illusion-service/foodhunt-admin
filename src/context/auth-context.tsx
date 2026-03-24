@@ -2,12 +2,7 @@
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useState,
-} from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Session, User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
@@ -39,9 +34,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setUser(session?.user ?? null);
         setIsLoading(false);
 
-        if (event === "SIGNED_IN") router.refresh();
         if (event === "SIGNED_OUT") router.push("/login");
-      }
+      },
     );
 
     return () => authListener.subscription.unsubscribe();
@@ -81,7 +75,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       throw new Error("Access denied. Admins only.");
     }
   };
-  
 
   const logout = async () => {
     const { error } = await supabase.auth.signOut();
