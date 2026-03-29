@@ -14,6 +14,7 @@ import {
 import { useState } from "react";
 import { FileText, CheckCircle2, XCircle, ExternalLink } from "lucide-react";
 import { Restaurant } from "@/types/restaurants";
+import { toast } from "sonner";
 
 interface KYCReviewModalProps {
   restaurant: Restaurant | null;
@@ -31,22 +32,32 @@ export default function KYCReviewModal({
   onReject,
 }: KYCReviewModalProps) {
   const [reviewerNote, setReviewerNote] = useState("");
+  const [reviewerNoteError, setReviewerNoteError] = useState("");
 
   const handleClose = () => {
     setReviewerNote("");
+    setReviewerNoteError("");
     onClose();
   };
 
   const handleApprove = () => {
     if (restaurant) {
-      onApprove(restaurant.id, reviewerNote);
+      onApprove(restaurant.id, reviewerNote.trim());
       handleClose();
     }
   };
 
   const handleReject = () => {
     if (restaurant) {
-      onReject(restaurant.id, reviewerNote);
+      const trimmedNote = reviewerNote.trim();
+
+      if (!trimmedNote) {
+        setReviewerNoteError("Reviewer note is required when rejecting KYC.");
+        toast.error("Please add a reviewer note before rejecting KYC.");
+        return;
+      }
+
+      onReject(restaurant.id, trimmedNote);
       handleClose();
     }
   };
@@ -183,14 +194,21 @@ export default function KYCReviewModal({
                 <div className="space-y-3">
                   <Textarea
                     label="Reviewer Note"
-                    placeholder="Add your review notes here... (optional)"
+                    placeholder="Add your review notes here... (required for rejection)"
                     value={reviewerNote}
-                    onValueChange={setReviewerNote}
+                    onValueChange={(value) => {
+                      setReviewerNote(value);
+                      if (reviewerNoteError) {
+                        setReviewerNoteError("");
+                      }
+                    }}
                     minRows={3}
                     variant="bordered"
+                    isInvalid={!!reviewerNoteError}
+                    errorMessage={reviewerNoteError}
                   />
                   <p className="text-xs text-subtitle-text">
-                    This note will be saved with the review decision.
+                    This note is saved with the review decision and shown to the store.
                   </p>
                 </div>
               )}

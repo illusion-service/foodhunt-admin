@@ -14,7 +14,25 @@ import {
   Spinner,
   Chip,
   ChipProps,
+  Card,
+  CardBody,
 } from "@heroui/react";
+import { toast } from "sonner";
+import {
+  Banknote,
+  Wallet,
+  HandCoins,
+  TrendingUp,
+  ShoppingCart,
+} from "lucide-react";
+
+interface FinancialStats {
+  totalProcessedVolume: number;
+  totalPaidOut: number;
+  totalPendingPayouts: number;
+  estimatedPlatformRevenue: number;
+  totalOrdersAmount: number;
+}
 
 const columns = [
   { name: "ID", uid: "id" },
@@ -33,8 +51,11 @@ const statusColorMap: Record<string, ChipProps["color"]> = {
 };
 
 const typeColorMap: Record<string, ChipProps["color"]> = {
-  credit: "success",
-  debit: "danger",
+  checkout: "success",
+  "fund wallet": "success",
+  payout: "warning",
+  refund: "danger",
+  "card verification": "default",
 };
 
 export default function TransactionsPage() {
@@ -44,7 +65,27 @@ export default function TransactionsPage() {
   const [totalPages, setTotalPages] = useState(0);
   const limit = 10;
 
+  const [financialStats, setFinancialStats] = useState<FinancialStats | null>(
+    null,
+  );
+  const [statsLoading, setStatsLoading] = useState(true);
+
   const supabase = createClient();
+
+  const fetchStats = async () => {
+    try {
+      setStatsLoading(true);
+      const res = await fetch("/api/admin/financial-stats");
+      if (!res.ok) throw new Error("Failed to fetch stats");
+      const data = await res.json();
+      setFinancialStats(data);
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to load financial stats");
+    } finally {
+      setStatsLoading(false);
+    }
+  };
 
   const fetchTransactions = async (pageNumber: number) => {
     setLoading(true);
@@ -79,6 +120,10 @@ export default function TransactionsPage() {
   useEffect(() => {
     fetchTransactions(page);
   }, [page]);
+
+  useEffect(() => {
+    fetchStats();
+  }, []);
 
   const renderCell = (transaction: Transaction, columnKey: React.Key) => {
     const cellValue = transaction[columnKey as keyof Transaction];
@@ -151,48 +196,176 @@ export default function TransactionsPage() {
   return (
     <div className="p-6 bg-gray-100 min-h-screen">
       <div className="max-w-7xl mx-auto">
-        <h1 className="text-2xl font-bold text-gray-800 mb-2">Transactions</h1>
+        <h1 className="text-2xl font-bold text-gray-800 mb-2">
+          Transactions & Financial Insights
+        </h1>
+        <p className="text-gray-600 mb-8">
+          View overall platform finances and recent transactions
+        </p>
 
-        <Table
-          aria-label="Transactions table"
-          bottomContent={
-            totalPages > 0 ? (
-              <div className="flex w-full justify-center">
-                <Pagination
-                  isCompact
-                  showControls
-                  showShadow
-                  color="primary"
-                  page={page}
-                  total={totalPages}
-                  onChange={(page) => setPage(page)}
-                />
-              </div>
-            ) : null
-          }>
-          <TableHeader columns={columns}>
-            {(column) => (
-              <TableColumn
-                key={column.uid}
-                align={column.uid === "amount" ? "end" : "start"}>
-                {column.name}
-              </TableColumn>
-            )}
-          </TableHeader>
-          <TableBody
-            items={transactions}
-            loadingContent={<Spinner />}
-            loadingState={loading ? "loading" : "idle"}
-            emptyContent={"No transactions found"}>
-            {(item) => (
-              <TableRow key={item.id}>
-                {(columnKey) => (
-                  <TableCell>{renderCell(item, columnKey)}</TableCell>
+        {/* Financial Stats Grid */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6 mb-8">
+          <Card className="shadow-sm rounded-xl border-none bg-white">
+            <CardBody className="flex flex-row items-center justify-between p-6">
+              <div>
+                <p className="text-sm font-medium text-gray-500 mb-1">
+                  Total Orders
+                </p>
+                {statsLoading ? (
+                  <Spinner size="sm" />
+                ) : (
+                  <h4 className="text-2xl font-bold text-gray-900">
+                    {new Intl.NumberFormat("en-NG", {
+                      style: "currency",
+                      currency: "NGN",
+                    }).format(financialStats?.totalOrdersAmount || 0)}
+                  </h4>
                 )}
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
+              </div>
+              <div className="p-3 bg-indigo-50 rounded-xl">
+                <ShoppingCart className="text-indigo-500" size={24} />
+              </div>
+            </CardBody>
+          </Card>
+
+          <Card className="shadow-sm rounded-xl border-none bg-white">
+            <CardBody className="flex flex-row items-center justify-between p-6">
+              <div>
+                <p className="text-sm font-medium text-gray-500 mb-1">
+                  Total Processed
+                </p>
+                {statsLoading ? (
+                  <Spinner size="sm" />
+                ) : (
+                  <h4 className="text-2xl font-bold text-gray-900">
+                    {new Intl.NumberFormat("en-NG", {
+                      style: "currency",
+                      currency: "NGN",
+                    }).format(financialStats?.totalProcessedVolume || 0)}
+                  </h4>
+                )}
+              </div>
+              <div className="p-3 bg-blue-50 rounded-xl">
+                <Banknote className="text-blue-500" size={24} />
+              </div>
+            </CardBody>
+          </Card>
+
+          <Card className="shadow-sm rounded-xl border-none bg-white">
+            <CardBody className="flex flex-row items-center justify-between p-6">
+              <div>
+                <p className="text-sm font-medium text-gray-500 mb-1">
+                  Total Paid Out
+                </p>
+                {statsLoading ? (
+                  <Spinner size="sm" />
+                ) : (
+                  <h4 className="text-2xl font-bold text-gray-900">
+                    {new Intl.NumberFormat("en-NG", {
+                      style: "currency",
+                      currency: "NGN",
+                    }).format(financialStats?.totalPaidOut || 0)}
+                  </h4>
+                )}
+              </div>
+              <div className="p-3 bg-green-50 rounded-xl">
+                <Wallet className="text-green-500" size={24} />
+              </div>
+            </CardBody>
+          </Card>
+
+          <Card className="shadow-sm rounded-xl border-none bg-white">
+            <CardBody className="flex flex-row items-center justify-between p-6">
+              <div>
+                <p className="text-sm font-medium text-gray-500 mb-1">
+                  Pending Payouts
+                </p>
+                {statsLoading ? (
+                  <Spinner size="sm" />
+                ) : (
+                  <h4 className="text-2xl font-bold text-gray-900">
+                    {new Intl.NumberFormat("en-NG", {
+                      style: "currency",
+                      currency: "NGN",
+                    }).format(financialStats?.totalPendingPayouts || 0)}
+                  </h4>
+                )}
+              </div>
+              <div className="p-3 bg-yellow-50 rounded-xl">
+                <HandCoins className="text-yellow-600" size={24} />
+              </div>
+            </CardBody>
+          </Card>
+
+          <Card className="shadow-sm rounded-xl border-none bg-white">
+            <CardBody className="flex flex-row items-center justify-between p-6">
+              <div>
+                <p className="text-sm font-medium text-gray-500 mb-1">
+                  Platform Revenue
+                </p>
+                {statsLoading ? (
+                  <Spinner size="sm" />
+                ) : (
+                  <h4 className="text-2xl font-bold text-gray-900">
+                    {new Intl.NumberFormat("en-NG", {
+                      style: "currency",
+                      currency: "NGN",
+                    }).format(financialStats?.estimatedPlatformRevenue || 0)}
+                  </h4>
+                )}
+              </div>
+              <div className="p-3 bg-purple-50 rounded-xl">
+                <TrendingUp className="text-purple-500" size={24} />
+              </div>
+            </CardBody>
+          </Card>
+        </div>
+
+        <div className="bg-white p-4 rounded-xl shadow-sm">
+          <div className="flex items-center justify-between mb-4 px-2">
+            <h2 className="text-lg font-semibold">Transaction History</h2>
+          </div>
+          <Table
+            aria-label="Transactions table"
+            bottomContent={
+              totalPages > 0 ? (
+                <div className="flex w-full justify-center">
+                  <Pagination
+                    isCompact
+                    showControls
+                    showShadow
+                    color="primary"
+                    page={page}
+                    total={totalPages}
+                    onChange={(page) => setPage(page)}
+                  />
+                </div>
+              ) : null
+            }>
+            <TableHeader columns={columns}>
+              {(column) => (
+                <TableColumn
+                  key={column.uid}
+                  align={column.uid === "amount" ? "end" : "start"}>
+                  {column.name}
+                </TableColumn>
+              )}
+            </TableHeader>
+            <TableBody
+              items={transactions}
+              loadingContent={<Spinner />}
+              loadingState={loading ? "loading" : "idle"}
+              emptyContent={"No transactions found"}>
+              {(item) => (
+                <TableRow key={item.id}>
+                  {(columnKey) => (
+                    <TableCell>{renderCell(item, columnKey)}</TableCell>
+                  )}
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </div>
       </div>
     </div>
   );

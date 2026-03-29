@@ -1,25 +1,24 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
-import { Payout } from "@/types";
-import { toast } from "sonner";
+import { Banknote, CheckCircle, Clock, RotateCw, XCircle } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { toast } from 'sonner';
+
+import { createClient } from '@/lib/supabase/client';
+import { Payout } from '@/types';
 import {
-  Table,
-  TableHeader,
-  TableBody,
-  TableColumn,
-  TableRow,
-  TableCell,
-  Pagination,
-  Spinner,
-  Chip,
-  Button,
-  Card,
-  CardBody,
-  ChipProps,
-} from "@heroui/react";
-import { Banknote, Calendar, RotateCw } from "lucide-react";
+    Button, Card, CardBody, Chip, ChipProps, Pagination, Spinner, Table, TableBody, TableCell,
+    TableColumn, TableHeader, TableRow
+} from '@heroui/react';
+
+interface PayoutStats {
+  totalPaidOutAmount: number;
+  successfulCount: number;
+  pendingAmount: number;
+  pendingCount: number;
+  failedAmount: number;
+  failedCount: number;
+}
 
 const columns = [
   { name: "ID", uid: "id" },
@@ -45,7 +44,25 @@ export default function AdminPayoutPage() {
   const [totalPages, setTotalPages] = useState(0);
   const limit = 10;
 
+  const [stats, setStats] = useState<PayoutStats | null>(null);
+  const [statsLoading, setStatsLoading] = useState(true);
+
   const supabase = createClient();
+
+  const fetchGlobalStats = async () => {
+    try {
+      setStatsLoading(true);
+      const res = await fetch("/api/admin/payouts/stats");
+      if (!res.ok) throw new Error("Failed to fetch payout stats");
+      const data = await res.json();
+      setStats(data);
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to load payout stats");
+    } finally {
+      setStatsLoading(false);
+    }
+  };
 
   const fetchPayouts = async (pageNumber: number) => {
     setLoading(true);
@@ -85,6 +102,10 @@ export default function AdminPayoutPage() {
     fetchPayouts(page);
   }, [page]);
 
+  useEffect(() => {
+    fetchGlobalStats();
+  }, []);
+
   const handleRetry = async (payoutId: string) => {
     try {
       const response = await fetch("/api/payouts/retry", {
@@ -106,11 +127,6 @@ export default function AdminPayoutPage() {
       );
     }
   };
-
-  const totalPending = payouts.filter((p) => p.status === "pending").length;
-  const totalPendingAmount = payouts
-    .filter((p) => p.status === "pending")
-    .reduce((sum, p) => sum + p.amount, 0);
 
   const renderCell = (payout: Payout, columnKey: React.Key) => {
     const cellValue = payout[columnKey as keyof Payout];
@@ -195,45 +211,103 @@ export default function AdminPayoutPage() {
         </h1>
         <p className="text-gray-600 mb-8">View and manage payouts</p>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-          <Card className="shadow-none rounded-xl" shadow="none">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+          <Card className="shadow-sm rounded-xl border-none bg-white">
             <CardBody className="flex flex-row items-center justify-between p-6">
               <div>
-                <p className="text-small text-default-500">
-                  Pending (This Page)
+                <p className="text-sm font-medium text-gray-500 mb-1">
+                  Total Paid Out
                 </p>
-                <h4 className="text-xl font-bold">{totalPending}</h4>
+                {statsLoading ? (
+                  <Spinner size="sm" />
+                ) : (
+                  <h4 className="text-2xl font-bold text-gray-900">
+                    {new Intl.NumberFormat("en-NG", {
+                      style: "currency",
+                      currency: "NGN",
+                    }).format(stats?.totalPaidOutAmount || 0)}
+                  </h4>
+                )}
               </div>
-              <Calendar className="text-yellow-500 text-3xl" />
+              <div className="p-3 bg-green-50 rounded-xl">
+                <Banknote className="text-green-500" size={24} />
+              </div>
             </CardBody>
           </Card>
 
-          <Card className="shadow-none rounded-xl" shadow="none">
+          <Card className="shadow-sm rounded-xl border-none bg-white">
             <CardBody className="flex flex-row items-center justify-between p-6">
               <div>
-                <p className="text-small text-default-500">
-                  Pending Amount (This Page)
+                <p className="text-sm font-medium text-gray-500 mb-1">
+                  Successful Payouts
                 </p>
-                <h4 className="text-xl font-bold">
-                  {new Intl.NumberFormat("en-NG", {
-                    style: "currency",
-                    currency: "NGN",
-                  }).format(totalPendingAmount)}
-                </h4>
+                {statsLoading ? (
+                  <Spinner size="sm" />
+                ) : (
+                  <h4 className="text-2xl font-bold text-gray-900">
+                    {stats?.successfulCount || 0}
+                  </h4>
+                )}
               </div>
-              <Banknote className="text-blue-500 text-3xl" />
+              <div className="p-3 bg-blue-50 rounded-xl">
+                <CheckCircle className="text-blue-500" size={24} />
+              </div>
             </CardBody>
           </Card>
 
-          <Card className="shadow-none rounded-xl" shadow="none">
+          <Card className="shadow-sm rounded-xl border-none bg-white">
             <CardBody className="flex flex-row items-center justify-between p-6">
               <div>
-                <p className="text-small text-default-500">Total Recordings</p>
-                <h4 className="text-xl font-bold">
-                  {totalPages > 0 ? "..." : payouts.length}
-                </h4>
+                <p className="text-sm font-medium text-gray-500 mb-1">
+                  Pending Payouts
+                </p>
+                {statsLoading ? (
+                  <Spinner size="sm" />
+                ) : (
+                  <div className="flex flex-col">
+                    <h4 className="text-2xl font-bold text-gray-900">
+                      {new Intl.NumberFormat("en-NG", {
+                        style: "currency",
+                        currency: "NGN",
+                      }).format(stats?.pendingAmount || 0)}
+                    </h4>
+                    <p className="text-xs text-gray-400 mt-1">
+                      {stats?.pendingCount || 0} requests
+                    </p>
+                  </div>
+                )}
               </div>
-              <Banknote className="text-green-500 text-3xl" />
+              <div className="p-3 bg-yellow-50 rounded-xl">
+                <Clock className="text-yellow-600" size={24} />
+              </div>
+            </CardBody>
+          </Card>
+
+          <Card className="shadow-sm rounded-xl border-none bg-white">
+            <CardBody className="flex flex-row items-center justify-between p-6">
+              <div>
+                <p className="text-sm font-medium text-gray-500 mb-1">
+                  Failed/Cancelled
+                </p>
+                {statsLoading ? (
+                  <Spinner size="sm" />
+                ) : (
+                  <div className="flex flex-col">
+                    <h4 className="text-2xl font-bold text-gray-900">
+                      {new Intl.NumberFormat("en-NG", {
+                        style: "currency",
+                        currency: "NGN",
+                      }).format(stats?.failedAmount || 0)}
+                    </h4>
+                    <p className="text-xs text-gray-400 mt-1">
+                      {stats?.failedCount || 0} requests
+                    </p>
+                  </div>
+                )}
+              </div>
+              <div className="p-3 bg-red-50 rounded-xl">
+                <XCircle className="text-red-500" size={24} />
+              </div>
             </CardBody>
           </Card>
         </div>

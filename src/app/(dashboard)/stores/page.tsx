@@ -128,12 +128,13 @@ export default function StoresPage() {
 
   const handleKycApprove = async (restaurantId: string, note: string) => {
     try {
+      const reviewerNote = note.trim();
       const res = await fetch(
         `/api/admin/restaurants/kyc-action?id=${restaurantId}&action=approved`,
         {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ note }),
+          body: JSON.stringify({ note: reviewerNote }),
         },
       );
       const result = await res.json();
@@ -151,12 +152,19 @@ export default function StoresPage() {
 
   const handleKycReject = async (restaurantId: string, note: string) => {
     try {
+      const reviewerNote = note.trim();
+
+      if (!reviewerNote) {
+        toast.error("Reviewer note is required to reject KYC");
+        return;
+      }
+
       const res = await fetch(
         `/api/admin/restaurants/kyc-action?id=${restaurantId}&action=rejected`,
         {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ note }),
+          body: JSON.stringify({ note: reviewerNote }),
         },
       );
       const result = await res.json();
