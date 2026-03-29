@@ -1,20 +1,13 @@
 "use client";
 
+import { CheckCircle2, ExternalLink, FileText, XCircle } from 'lucide-react';
+import { useState } from 'react';
+import { toast } from 'sonner';
+
+import { Restaurant } from '@/types/restaurants';
 import {
-  Modal,
-  ModalContent,
-  ModalHeader,
-  ModalBody,
-  ModalFooter,
-  Button,
-  Textarea,
-  Chip,
-  Image,
-} from "@heroui/react";
-import { useState } from "react";
-import { FileText, CheckCircle2, XCircle, ExternalLink } from "lucide-react";
-import { Restaurant } from "@/types/restaurants";
-import { toast } from "sonner";
+    Button, Chip, Image, Modal, ModalBody, ModalContent, ModalFooter, ModalHeader, Textarea
+} from '@heroui/react';
 
 interface KYCReviewModalProps {
   restaurant: Restaurant | null;
